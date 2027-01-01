@@ -17,6 +17,9 @@ Needs the VISE mod (1.0.0 or newer) in PengVIn. Press **T**, or step into the ye
 - `TASK_SMART_FLEE_PED` does not exist in game version 1.0.2.1; replaced by `TASK_FLEE_PED`.
 - Prize money and bets, see above (`scripts/lib/tennis_money.luau`). Without a bet, and outside the tournament, everything plays as in the original.
 - A match goes on when VISE can't turn bones, which happens when another mod (Kerosene, for example) uses the same function of the game. It used to end after a few seconds. Arms and racket then follow the animations alone.
+- The other player is better: reaches further, goes for a ball again when the first plan was too slow, and makes fewer mistakes. On Hard and Pro the balls are faster, too. In this port, on Medium, most good serves were aces before. How it is on Windows has not been measured.
+- The crowd starts with up to 20 people and asks for less room than before. The row Crowd goes from Empty to Many.
+- The last ball settles the whole match at once: record, bet, prize money and the round of the Leonida Open. Stopping during the pictures after it changes nothing.
 - German: the mod follows the language of the game (`scripts/lib/tennis_words.luau`).
 
 ## Credits

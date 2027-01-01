@@ -1,5 +1,6 @@
 -- Prize money and bets, played in the whole script: what the wallet has afterwards, whatever happens to the match.
 local wallet, down, booked, tips = 20000, false, {}, {}
+local mute, top = nil, math.huge -- an answer that gets lost, and the most that a wallet can hold
 local function about(text) for _, t in tips do if t:find(text, 1, true) then return true end end return false end
 local checks = 0
 local function is(a, b, what) checks += 1 if a ~= b then error((what or "") .. ": " .. tostring(a) .. " instead of " .. tostring(b), 2) end end
@@ -9,19 +10,25 @@ function STEP(w)
 	w.N["VISE::_ADD_CASH"] = function(purse, n)
 		assert(purse == 0x96F2DE61, "not the wallet")
 		if down then return -1 end
+		if n ~= 0 and mute ~= nil then -- no answer; "took": and yet it was booked
+			if mute == "took" then table.insert(booked, n) wallet += n end
+			mute = nil
+			return nil
+		end
 		if n ~= 0 then table.insert(booked, n) end
-		wallet = math.max(wallet + n, 0)
+		wallet = math.clamp(wallet + n, 0, top)
 		return wallet
 	end
 	local plain = vise.log
-	vise.log = function(t) if LINES then print("[INFO] " .. t) end plain(t) end
+	local wrong = {} -- an error that the script caught itself is still one
+	vise.log = function(t) if LINES then print("[INFO] " .. t) end if t:find("error:", 1, true) then table.insert(wrong, t) end plain(t) end
 	local lang = 5
 	w.N["LOCALIZATION::GET_CURRENT_LANGUAGE"] = function() return lang end
 	vise.gameui.notice = function(_, _, t) table.insert(tips, t) return 1 end
 	local function fresh(cash) -- at home, with so much money
 		if H.state() ~= "off" then H.stop("test") end
 		w.run(4) is(H.state(), "off", "state")
-		wallet, down, booked, tips = cash, false, {}, {}
+		wallet, down, booked, tips = cash, false, {}, {} mute, top = nil, math.huge
 	end
 	local function open(set)
 		w.press("T") w.run(1)
@@ -124,12 +131,12 @@ function STEP(w)
 		for round = 1, 3 do
 			fresh(DEFAULT) open({ mode = 2, sets = 1, games = 3, level = level }) w.run(10)
 			is((MENU.footer:gsub("%.", "")), "Preisgeld in dieser Runde: " .. prizes[round] .. " $", "round " .. round) is(#MENU.footer <= 38, true)
-			play() is(H.cup.data.round, round) wins("you") is(#booked, 0) over() is(wallet, DEFAULT + prizes[round], "level " .. level .. " round " .. round) is(about("Preisgeld: "), true) w.run(40) is(#booked, 1)
+			play() is(H.cup.data.round, round) wins("you") is(#booked, 1, "with the last ball") over() is(wallet, DEFAULT + prizes[round], "level " .. level .. " round " .. round) is(about("Preisgeld: "), true) w.run(40) is(#booked, 1)
 		end
 		is(H.record.titles, titles + 1) is(H.cup.data.done, true)
 	end
 	fresh(DEFAULT) open({ mode = 2, sets = 1, games = 3, level = 3 }) MENU:set_value("bet", 3) w.run(0.2) is(MENU.footer, "Sieg: +250 $   Niederlage: -500 $", "the round counts for the bet, too")
-	play() wins("you") is(wallet, DEFAULT + 250) over() is(wallet, DEFAULT + 750) is(about("zahlt dir 250 $. Preisgeld: 500 $."), true)
+	play() wins("you") is(wallet, DEFAULT + 750) is(about("zahlt dir"), false, "not yet") over() is(wallet, DEFAULT + 750) is(about("zahlt dir 250 $. Preisgeld: 500 $."), true)
 	fresh(DEFAULT) open({ mode = 2, level = 3 }) play() wins("her") over() is(#booked, 0, "out") is(H.cup.data.done, true)
 	late.PRIZES, late.BETS = false, false
 	fresh(DEFAULT) open({ mode = 2, level = 3 }) is(MENU:get("bet"), nil) play() wins("you") over() is(#booked, 0, "switched off") late.PRIZES, late.BETS = true, true
@@ -145,6 +152,50 @@ function STEP(w)
 	ERR = nil fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) play() w.press(1) w.run(12) is(H.state() ~= "off", true, "goes on without bones") is(asked > 0, true, "bones asked")
 	wins("you") over() is(#booked, 1) is(ERR, nil)
 
+	-- 11. Whoever leaves right after the match point, in whatever way, has the same as somebody who stays: the bet, the prize, the round and the record, once.
+	lang = 5 w.run(5)
+	local OPEN = { mode = 2, sets = 1, games = 3, level = 3 }
+	for name, way in ways do
+		for _, later in { 0, 2 } do -- at once, and while the pictures of the winner run
+			local cash = name == "save" and 777 or nil
+			H.cup.data = nil fresh(DEFAULT) open(OPEN) MENU:set_value("bet", 3) w.run(0.2) play()
+			local won, lost, titles = H.record.won, H.record.lost, H.record.titles
+			wins("you") if later > 0 then w.run(later) end is(H.state(), "point", name) way() w.run(40)
+			is(H.cup.data.round, 2, name .. ": next round") is(H.cup.data.done, nil) is(#booked, 2, name) is(wallet, cash or DEFAULT + 750, name)
+			is(H.record.won, won + 1, name) is(H.record.lost, lost, name) is(vise.storage.get("tennis_anyone_open").round, 2, name .. ": kept")
+			is(about("zahlt dir 250 $. Preisgeld: 500 $."), true, name) is(about("Halbfinale"), true, name) is(about("Match beendet"), false, name)
+			-- The semi-final is next, not the same round again. This one is lost.
+			fresh(DEFAULT) open(OPEN) w.run(0.2) is((MENU.footer:gsub("%.", "")), "Preisgeld in dieser Runde: 3000 $", name)
+			MENU:set_value("bet", 3) play() wins("her") if later > 0 then w.run(later) end way() w.run(40)
+			is(H.cup.data.done, true, name .. ": out") is(H.cup.data.out, true) is(#booked, 1, name) is(wallet, cash or DEFAULT - 500, name)
+			is(H.record.lost, lost + 1, name) is(H.record.won, won + 1, name) is(H.record.titles, titles) is(about("ausgeschieden"), true, name) is(about("kostet dich 500 $"), true, name)
+		end
+	end
+	-- The final, and a plain match.
+	H.cup.data = nil
+	for round = 1, 3 do
+		local titles = H.record.titles
+		fresh(DEFAULT) open(OPEN) play() wins("you") ways.key() w.run(5) is(#booked, 1, "round " .. round) is(H.record.titles, titles + (round == 3 and 1 or 0)) is(H.cup.data.done, round == 3 and true or nil)
+	end
+	local before = H.record.won
+	fresh(DEFAULT) open(NONE) play() wins("you") ways.key() w.run(5) is(H.record.won, before + 1) is(about("Starkes Match"), true)
+	fresh(DEFAULT) open(NONE) play() wins("you") over() w.run(1) w.press("T") w.run(5) is(H.record.won, before + 2, "once") is(#tips, 3, "no second time")
+
+	-- 12. The wallet doesn't answer at the match point: the bet and the prize both come later, each once, in every mixture. A lost bet is not forgiven.
+	for _, lost_answer in { "none", "took" } do
+		H.cup.data = nil fresh(DEFAULT) open(OPEN) MENU:set_value("bet", 6) play() mute = lost_answer wins("you") w.run(10)
+		is(#booked, 2, lost_answer) is(wallet, DEFAULT + 2500 + 500, lost_answer)
+	end
+	H.cup.data = nil fresh(DEFAULT) open(OPEN) MENU:set_value("bet", 6) play() down = true wins("you") w.run(4) is(#booked, 0) is(H.cup.data.round, 2) down = false w.run(10) is(#booked, 2) is(wallet, DEFAULT + 3000)
+	fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) play() down = true wins("her") ways.key() w.run(5) is(wallet, DEFAULT) down = false w.run(3) is(wallet, DEFAULT - 5000, "lost, later") is(about("kostet dich 5.000 $"), true) w.run(40) is(#booked, 1)
+	for _, lost_answer in { "none", "took" } do
+		fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) play() mute = lost_answer wins("her") w.run(10) is(wallet, DEFAULT - 5000, lost_answer) is(#booked, 1, lost_answer)
+	end
+
+	-- 13. A full wallet: it says what really came.
+	fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) play() top = DEFAULT + 1000 wins("you") over() is(wallet, DEFAULT + 1000) is(about("zahlt dir 1.000 $."), true) is(about("2.500 $."), true, "what the bet promised")
+
+	is(#wrong, 0, "errors of the script, the first: " .. tostring(wrong[1]))
 	assert(w.most() < 120000)
 	print("money ok", checks, "most steps", w.most())
 end

@@ -23,7 +23,7 @@ local LIST = {
 	Opponent = "Gegner", ["Local Player"] = "Hiesige Spielerin", Outfit = "Kleidung", Sets = "Sätze", ["Best of 3"] = "2 Gewinnsätze",
 	["Best of 5"] = "3 Gewinnsätze", ["Games per Set"] = "Spiele pro Satz", Difficulty = "Schwierigkeit", Easy = "Leicht", Medium = "Mittel",
 	Hard = "Schwer", Pro = "Profi", ["Time of Day"] = "Tageszeit", Now = "Jetzt", Morning = "Morgen", Midday = "Mittag", Evening = "Abend",
-	Night = "Nacht", Crowd = "Publikum", Empty = "Leer", ["Half Full"] = "Halb voll", Full = "Voll", ["Umpire and Line Judges"] = "Schieds- und Linienrichter",
+	Night = "Nacht", Crowd = "Publikum", Empty = "Leer", ["A Few"] = "Wenige", Many = "Viele", ["Umpire and Line Judges"] = "Schieds- und Linienrichter",
 	Scoreboard = "Anzeigetafel", Camera = "Kamera", ["TV with Cuts"] = "TV mit Schnitten", ["Your Own"] = "Eigene",
 	["White and Black"] = "Weiß und Schwarz", ["Black and Navy"] = "Schwarz und Marine", ["Navy and White"] = "Marine und Weiß", Blue = "Blau",
 	Grey = "Grau", ["Red and White"] = "Rot und Weiß", ["White and Navy"] = "Weiß und Marine", ["White and Red"] = "Weiß und Rot",

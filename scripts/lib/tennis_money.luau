@@ -40,10 +40,10 @@ local function purse()
 	return type(v) == "number" and v >= 0 and v or nil
 end
 
--- Nothing was booked when the answer is below 0.
+-- Nothing was booked when the answer is below 0. Without any answer nobody knows, and the second value is true.
 local function book(n)
 	local v = call("VISE::_ADD_CASH", "u32,i64->i64", WALLET, n)
-	return type(v) == "number" and v >= 0 and v or nil
+	return type(v) == "number" and v >= 0 and v or nil, type(v) ~= "number"
 end
 
 -- A match of one game is soon over, so it pays a third of one that needs three.
@@ -63,15 +63,34 @@ function M.prize(round, level, games, sets)
 	return M.PRIZES and even((M.ROUNDS[round] or 0) * M.SHARES[level] * share(games, sets)) or 0
 end
 
-local function pay(what, n, text, me) -- what: for the log
+-- Books it now. Returns what really moved, for the wallet can be full, or nil. Of a loss only as much is taken as there is.
+local function move(o, late)
 	local before = purse()
-	local after = before ~= nil and book(n) or nil
-	if after ~= nil then
-		log(string.format("money: %s, +%d, the wallet had %d and has %d", what, n, before, after))
-		news[#news + 1] = text
-	else
-		log("money: " .. what .. ", the wallet doesn't answer, +" .. n .. " comes later")
-		owed[#owed + 1] = { what = what, n = n, text = text, me = me, left = 30.0, wait = 1.0, before = before }
+	if before == nil then return nil end
+	local n = math.max(o.n, -before)
+	if n == 0 then
+		log("money: " .. o.what .. ", the wallet is empty")
+		return 0
+	end
+	local after, unsure = book(n)
+	if after == nil then
+		o.before = unsure and before or nil
+		return nil
+	end
+	log(string.format("money: %s, %+d%s, the wallet had %d and has %d", o.what, after - before, late and ", later" or "", before, after))
+	return after - before
+end
+
+-- what: for the log. n: below 0 is a loss. tells: makes the text of the amount that moved.
+local function pay(what, n, tells, me)
+	local o = { what = what, n = n, tells = tells, me = me, left = 30.0, wait = 1.0 }
+	local moved = nil
+	if #owed == 0 then moved = move(o) end -- one after the other
+	if moved == nil then
+		log(string.format("money: %s, the wallet doesn't answer, %+d comes later", what, n))
+		owed[#owed + 1] = o
+	elseif moved ~= 0 then
+		news[#news + 1] = tells(M.text(math.abs(moved)))
 	end
 end
 
@@ -142,20 +161,16 @@ function M.decided(won, me)
 	bet = nil
 	if b == nil then return end
 	if won then
-		pay("bet won", b.wins, b.who == nil and "The crowd pays you " .. M.text(b.wins) .. "." or b.who .. " pays you " .. M.text(b.wins) .. ".", me)
-		return
+		pay("bet won", b.wins, function(n) return (b.who or "The crowd") .. " pays you " .. n .. "." end, me)
+	else
+		pay("bet lost", -b.stake, function(n) return "Your bet costs you " .. n .. "." end, me)
 	end
-	local before = purse() or 0
-	local n = math.min(b.stake, before) -- the wallet may hold less by now
-	local after = n > 0 and book(-n) or nil
-	log(string.format("money: bet lost, -%d, the wallet had %d and has %s", n, before, tostring(after)))
-	if after ~= nil then news[#news + 1] = "Your bet costs you " .. M.text(n) .. "." end
 end
 
 -- A round of the Leonida Open is won.
 function M.round(round, rules, me)
 	local n = M.prize(round, rules.level, rules.games, rules.sets)
-	if n > 0 then pay("prize of round " .. round, n, "Prize money: " .. M.text(n) .. ".", me) end
+	if n > 0 then pay("prize of round " .. round, n, function(text) return "Prize money: " .. text .. "." end, me) end
 end
 
 -- What there is to say about the money, in the language of the game, to put behind another sentence.
@@ -174,25 +189,33 @@ function M.off()
 	return open
 end
 
--- Every tick: what is owed. Only to the same person in the same save, and not for ever. Returns what to tell.
+-- Every tick: what is owed, in both directions. Only with the same person in the same save, and not for ever. Returns what to tell.
 function M.tick(dt, me)
-	local o = owed[1]
-	if o == nil then return nil end
-	o.left -= dt
-	o.wait -= dt
-	if o.me ~= me or o.left <= 0.0 then
-		table.remove(owed, 1)
-		log("money: " .. o.what .. ", +" .. o.n .. " could not be paid")
-	elseif o.wait <= 0.0 then
-		o.wait = 1.0
-		local has = purse()
-		if has ~= nil and (o.before ~= nil and has >= o.before + o.n or book(o.n) ~= nil) then -- it may have arrived after all
-			table.remove(owed, 1)
-			log("money: " .. o.what .. ", +" .. o.n .. ", later")
-			return o.text
+	for i = #owed, 1, -1 do
+		local o = owed[i]
+		o.left -= dt
+		if o.me ~= me or o.left <= 0.0 then
+			table.remove(owed, i)
+			log(string.format("money: %s, %+d could not be booked", o.what, o.n))
 		end
 	end
-	return nil
+	local o = owed[1]
+	if o == nil then return nil end
+	o.wait -= dt
+	if o.wait > 0.0 then return nil end
+	o.wait = 1.0
+	-- Without an answer the last time it may have arrived after all. Nothing else of ours was booked since then, for the others wait behind it.
+	local has = o.before ~= nil and purse() or nil
+	local moved = nil
+	if has ~= nil and (o.n > 0 and has >= o.before + o.n or o.n < 0 and has <= math.max(o.before + o.n, 0)) then
+		moved = math.max(o.n, -o.before)
+		log(string.format("money: %s, %+d had arrived", o.what, moved))
+	else
+		moved = move(o, true)
+	end
+	if moved == nil then return nil end
+	table.remove(owed, 1)
+	return moved ~= 0 and o.tells(M.text(math.abs(moved))) or nil
 end
 
 return M

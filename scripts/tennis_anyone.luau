@@ -70,7 +70,7 @@ local lobby = { dark = 0.0, awake = 0.0 } -- the match screen, see below
 local cup = { ROUNDS = { "Quarter-final", "Semi-final", "Final" }, run = 0 } -- the Leonida Open and practice, see below
 
 -- What you chose on the match screen. The numbers above are where it starts.
-local rules = { games = GAMES, sets = SETS, level = LEVEL, crowd = CROWD, officials = OFFICIALS, partner = false, hour = nil, cuts = CUTS, mode = 1 } -- mode: 1 a match, 2 the Leonida Open, 3 practice
+local rules = { games = GAMES, sets = SETS, level = LEVEL, crowd = CROWD, people = 20, officials = OFFICIALS, partner = false, hour = nil, cuts = CUTS, mode = 1 } -- mode: 1 a match, 2 the Leonida Open, 3 practice
 
 local clock, next_beat, next_look, errors = 0.0, 0.0, 3.0, 0
 local state, since = "off", 0.0 -- off, lobby, dims, loads, pause, yours, hers, rally, point, over
@@ -550,8 +550,8 @@ local function run_to(who, u, w, speed)
     if who.ai and (who.stance or who.clip ~= nil) and way < 4.5 then -- not far, or time enough: small steps, and they keep looking at the net
         local time = who.plan ~= nil and who.plan.t ~= nil and not who.plan.done and who.plan.t - STROKES.fore.contact - clock or nil
         local need = time ~= nil and way / math.max(time - 0.15, 0.1) or 2.4
-        if need < 2.9 and (time ~= nil and way < 2.4 or time == nil) then
-            who.goal.steps, who.stance = math.clamp(need * 1.1, 1.7, 2.9), true
+        if need < 2.9 and (time ~= nil and way < 2.4 or time == nil) or time ~= nil and way < 2.6 then -- PengVIn port: up to 2.6 metres always, they move at once
+            who.goal.steps, who.stance = math.clamp(need * 1.1, 1.7, time ~= nil and 3.8 or 2.9), true
             return
         end
     end
@@ -681,6 +681,7 @@ local function hide_ball()
     if ball ~= nil and exists(ball.handle) and ball.shown ~= false then
         ball.shown = false
         call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ball.handle, false)
+        call("TASK::MAKE_OBJECT_NOT_CARRIABLE", "h->", ball.handle) -- PengVIn port: once at the start wasn't enough, the game still offered it
     end
     view.trail = nil
 end
@@ -933,7 +934,7 @@ local function point_to(who, why, how)
             score.past[#score.past + 1] = { score.games_you, score.games_her }
             if math.max(score.sets_you, score.sets_her) * 2 > rules.sets then
                 score.over = who
-                lobby.money.decided(who == "you", me)
+                cup.settle(who == "you")
                 text = text .. " Game, set and match, " .. name .. "."
             else
                 score.games_you, score.games_her = 0, 0
@@ -1711,7 +1712,12 @@ end
 local FEET = { 3.7, 4.5, 5.3, 6.0 } -- metres a second
 local AWAKE = { 0.2, 0.16, 0.1, 0.06 } -- seconds before they react
 local HOME = 12.6
-local SLIPS = { { 22, 2.0 }, { 8, 1.2 }, { 3, 1.0 }, { 1, 0.6 } } -- of 100 balls they hit so many out or into the net, and more with every shot of a rally
+local SLIPS = { { 18, 2.0 }, { 3, 0.6 }, { 2, 0.6 }, { 1, 0.4 } } -- of 100 balls they hit so many out or into the net, and more with every shot of a rally
+-- PengVIn port: played in the title, they stood and watched 7 of 8 good serves go by on Medium. So they reach further and try again, and Hard and Pro hit harder.
+book.LUNGE = { 20, 10, 6, 4 } -- so many more go wrong when there was hardly time
+book.GETS = { 2.1, 2.5, 2.8, 3.0 } -- how far away they still get the ball, metres
+book.AGAIN = { 50, 100, 100, 100 } -- of 100 balls they couldn't reach as planned, they go for so many a moment later
+book.POWER = { 0.0, 0.0, 1.2, 2.2 } -- metres a second on top
 
 -- What kind of shot? Over your head when you stand at the net, short when you stand far behind the line, and low when there's no time.
 local function ai_kind(who, spot, stretched)
@@ -1733,7 +1739,7 @@ local function ai_shot(who, stretched, kind)
         end
         local u, w, h = on_court(x, y, z)
         local _, yw = place(other(who))
-        local slip = rules.mode ~= 3 and math.random(100) <= SLIPS[rules.level][1] + SLIPS[rules.level][2] * shot.count + math.max(shot.count - 8, 0) * 2 + (stretched and 20 or 0)
+        local slip = rules.mode ~= 3 and math.random(100) <= SLIPS[rules.level][1] + SLIPS[rules.level][2] * shot.count + math.max(shot.count - 8, 0) * 2 + (stretched and book.LUNGE[rules.level] or 0)
         local land_w = math.random(100) <= 30 + 12 * rules.level and (yw > 0.0 and between(-3.4, -1.0) or between(1.0, 3.4)) or between(-2.2, 2.2)
         local land_u = -who.side * between(7.4, 10.2)
         local into_net = false
@@ -1746,7 +1752,7 @@ local function ai_shot(who, stretched, kind)
                 land_w = (land_w > 0.0 and 1.0 or -1.0) * between(4.5, 5.6)
             end
         end
-        local speed = 12.0 + 1.6 * rules.level + between(0.0, 1.5) + (rules.mode == 3 and math.min(cup.run, 40) * 0.08 - 1.5 or 0.0) -- practice begins slower
+        local speed = 12.0 + 1.6 * rules.level + book.POWER[rules.level] + between(0.0, 1.5) + (rules.mode == 3 and math.min(cup.run, 40) * 0.08 - 1.5 or 0.0) -- practice begins slower
         if kind == "slice" then
             speed = speed - 2.0
         elseif kind == "lob" and not slip then
@@ -1824,6 +1830,12 @@ function book.dash(who, dt)
         local k = g.off
         local part = math.min(dt / 0.3, 1.0 - (k.turned or 0.0))
         g.turn, k.turned = nil, (k.turned or 0.0) + part
+        local u, w = place(who)
+        k.u, k.w = k.u or u, k.w or w
+        local ran, due = math.sqrt((u - k.u) ^ 2 + (w - k.w) ^ 2), math.max(clock - k.at - 0.15, 0.0)
+        if who.plan ~= nil and ran < 2.0 * math.min(due, 0.6) then -- PengVIn port: the run start doesn't always carry them in the title. Then it's done from here, half as fast as it should be at least
+            glide(who, g.u, g.w, 3.2 * dt)
+        end
         if part > 0.0 then
             local now = call("ENTITY::GET_ENTITY_HEADING", "h->f32", who.ped)
             if now ~= nil then
@@ -1860,25 +1872,52 @@ function book.dash(who, dt)
     end
 end
 
+-- The last steps to a place, and the ready stance there. True while it's small steps.
+function book.walks(who, dt)
+    if who.goal == nil or who.goal.steps == nil or who.swing ~= nil or who.want ~= nil then
+        return false
+    end
+    local u, w = place(who)
+    local du, dw = who.goal.u - u, who.goal.w - w
+    local far = math.sqrt(du * du + dw * dw)
+    if far > (who.pace ~= nil and who.base ~= nil and string.sub(who.base.kind, 1, 3) == "go_" and 0.07 or 0.2) then
+        book.steps(who, dw * -who.side, du * -who.side, math.min(who.goal.steps, 0.9 + far * 5.0), dt)
+    elseif who.base == nil or string.sub(who.base.kind, 1, 3) == "go_" then
+        book.waits(who, 0.16)
+    end
+    return true
+end
+
+function book.looks(who, dt) -- to the net, as fast as people turn, and slower at the end
+    local now = call("ENTITY::GET_ENTITY_HEADING", "h->f32", who.ped) or 0.0
+    turn_to(who, facing(who.side), dt * math.clamp(6.0 * math.abs((facing(who.side) - now + math.pi) % (2.0 * math.pi) - math.pi), 1.5, 8.0) / 14.0)
+end
+
+-- PengVIn port: before a serve nobody did that. She stood there sideways with her arms down, and out of that the run start took 0.75 seconds to move her at all,
+-- measured in the title. Now she's ready and looks at you, as in a rally.
+function book.expects(who, dt)
+    if who.goal == nil or who.swing ~= nil or who.want ~= nil or who.goal.speed ~= nil or not exists(who.ped) then
+        return
+    end
+    stance(who)
+    if who.stance then
+        who.goal.steps = who.goal.steps or 2.6
+        book.walks(who, dt)
+        book.looks(who, dt)
+    end
+end
+
 local function ai_turn(who, dt)
     book.dash(who, dt)
-    if who.goal ~= nil and who.goal.steps ~= nil and who.swing == nil and who.want == nil then
-        local u, w = place(who)
-        local du, dw = who.goal.u - u, who.goal.w - w
-        local far = math.sqrt(du * du + dw * dw)
-        if far > (who.pace ~= nil and who.base ~= nil and string.sub(who.base.kind, 1, 3) == "go_" and 0.07 or 0.2) then
-            book.steps(who, dw * -who.side, du * -who.side, math.min(who.goal.steps, 0.9 + far * 5.0), dt)
-        elseif who.base == nil or string.sub(who.base.kind, 1, 3) == "go_" then
-            book.waits(who, 0.16)
-        end
+    if book.walks(who, dt) then
+        -- small steps
     elseif who.goal ~= nil and who.goal.off == nil and who.swing == nil and clock > who.goal.at + 0.1 then -- moved from here, the steps lose their own way
         glide(who, who.goal.u, who.goal.w, 1.6 * dt)
     end
     if who.goal ~= nil and who.goal.turn == nil and who.swing == nil then -- nearly there: into the stance, and eyes to the net again
         stance(who)
         if who.stance then
-            local now = call("ENTITY::GET_ENTITY_HEADING", "h->f32", who.ped) or 0.0
-            turn_to(who, facing(who.side), dt * math.clamp(6.0 * math.abs((facing(who.side) - now + math.pi) % (2.0 * math.pi) - math.pi), 1.5, 8.0) / 14.0) -- as fast as people turn, and slower at the end
+            book.looks(who, dt)
         end
     end
     if shot.by == who then
@@ -1893,12 +1932,26 @@ local function ai_turn(who, dt)
     if p ~= nil and not p.leave and not p.done and who.swing == nil and clock >= p.t - STROKES.fore.contact - 0.12 then
         local u, w, h = ball_at(shot.flight, p.t)
         local pu, pw = place(who)
-        if math.sqrt((u - pu) ^ 2 + (w - pw) ^ 2) > REACH and clock < p.t - STROKES.fore.contact - 0.03 then -- still running: a few more steps
+        local far, gets = math.sqrt((u - pu) ^ 2 + (w - pw) ^ 2), book.GETS[rules.level]
+        if far > gets and clock < p.t - STROKES.fore.contact - 0.03 then -- still running: a few more steps
             return
         end
+        if far > gets and (p.tries or 0) < 3 and (p.tries ~= nil or math.random(100) <= book.AGAIN[rules.level]) then
+            -- Too late for the place they wanted, but the ball still comes past them: they take it there. It used to end here, without a swing.
+            p.tries = (p.tries or 0) + 1
+            local late = best_moment(who, clock + STROKES.fore.contact + 0.08, clock + 2.0)
+            if late ~= nil and late.t > p.t + 0.04 and late.far <= gets + 1.5 then
+                p.t, p.stretched = late.t, true
+                run_to(who, late.u + STROKES.fore.front * who.side, late.w + (late.right >= 0.0 and STROKES.fore or STROKES.back).right * who.side, 3.0)
+                return
+            end
+        end
         p.done = true
+        if shot.box ~= nil then
+            log(string.format("the serve comes back: %s, %.1f m away %.2f s before the ball, %d more tries", far <= gets and "yes" or "no", far, p.t - clock, p.tries or 0))
+        end
         local spot = { h = h, right = (w - pw) * -who.side, u = u, w = w }
-        if math.sqrt((u - pu) ^ 2 + (w - pw) ^ 2) <= REACH then
+        if far <= gets then
             local kind = ai_kind(who, spot, p.stretched)
             swing(who, stroke_for(spot, kind, p.stretched), p.t, ai_shot(who, p.stretched, kind), spot)
         end
@@ -2938,7 +2991,7 @@ function crew.pick_seats(percent)
     crew.seats = seats
     seats = crew.rank(crew.main())
     local free = call("PED::_GET_NUM_FREE_SLOTS_IN_PED_POOL", "->u32")
-    local most = math.min(PEOPLE, type(free) == "number" and math.max(free - 416, 0) or PEOPLE) -- the city needs some, too
+    local most = math.min(rules.people, type(free) == "number" and math.max(free - 416, math.clamp(free - 240, 0, 60)) or rules.people) -- the city needs some, too. PengVIn port: with other mods only 280 to 320 are free, and the stands stayed empty
     log(string.format("%d seats taken, room for %d people, the game has %s left", #seats, most, tostring(free)))
     crew.most, crew.guests_asked, crew.settled, crew.looked, crew.full, crew.came = most, 0, false, 0, false, clock
     for n, seat in ipairs(seats) do
@@ -3201,15 +3254,20 @@ function crew.share()
     return all == 0 and 1.0 or done / all
 end
 
+function crew.present() -- how many really sit there
+    local guests = 0
+    for _, who in ipairs(crew.all) do
+        guests = guests + (who.role == "guest" and who.done and not who.gone and 1 or 0)
+    end
+    return guests
+end
+
 function crew.clap(big, much)
     local name = big and CLAP_BIG or CLAP
     if name == "" or crew.court == nil or net == nil or net.ours then
         return
     end
-    local guests = 0
-    for _, who in ipairs(crew.all) do
-        guests = guests + (who.role == "guest" and who.done and 1 or 0)
-    end
+    local guests = crew.present()
     if guests >= 20 then
         local x, y, z = world(24.0, 0.0, 4.0) -- from the stand on the other side, where most of them sit
         sound(name, x, y, z, math.min(much * (0.5 + guests / 300.0), 1.0), 30.0, 160.0)
@@ -4710,12 +4768,10 @@ local function clean_up()
         call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", me, before, true, 0, false, false, 0)
     end
     court, net, ball, you, her, shot, before = nil, nil, nil, nil, nil, nil, nil
-    local off, rest = lobby.money.off(), lobby.money.said() or ""
-    if off then
+    if lobby.money.off() then
         tip("The match doesn't count, and neither does your bet. You keep your money.", 5)
-    elseif rest ~= "" then -- you left right after the last ball
-        tip(rest:sub(2), 5)
     end
+    cup.tells() -- you left right after the last ball
 end
 
 local function stop(why)
@@ -4836,11 +4892,26 @@ function cup.over(won)
     if d.round > 3 then
         d.done = true
         record.titles = record.titles + (won and 1 or 0)
-        save()
     end
     cup.save()
     log("Leonida Open: " .. (won and "won, now round " .. d.round or "out"))
     return d.done and won and "You win the Leonida Open!" or won and "You're in the " .. cup.ROUNDS[d.round]:lower() .. ". It waits for you at any court." or "You're out of the Leonida Open. The next one can begin right away."
+end
+
+-- PengVIn port: the last ball decides everything at once: the record, the bet, the prize money and the draw. Whoever leaves before the end of the pictures
+-- has the same as somebody who stays. What there is to say about it waits for the end, or for the moment you leave.
+function cup.settle(won)
+    record[won and "won" or "lost"] = record[won and "won" or "lost"] + (DEMO and 0 or 1)
+    lobby.money.decided(won, me)
+    score.result = rules.mode == 2 and cup.over(won) or (won and "Nice match! " or "Close one. ") .. "Won " .. record.won .. ", lost " .. record.lost .. "."
+    save()
+end
+
+function cup.tells()
+    if score ~= nil and score.result ~= nil then
+        tip(lobby.words.get(score.result) .. (lobby.money.said() or ""), 8)
+        score.result = nil
+    end
 end
 
 -- Where to play: a net of the city, or room for one of our own. True when there is a court.
@@ -4994,6 +5065,7 @@ function lobby.read(menu)
     if not net.ours then
         local full = CROWD > 0 and math.clamp(CROWD, 1, 100) or 75
         rules.crowd = ({ 0, full // 2, full })[pick("crowd")] or CROWD
+        rules.people = ({ 0, 20, PEOPLE })[pick("crowd")] or 20 -- PengVIn port: people cost pictures a second, so it begins with a few
         rules.officials = menu:value("officials") == true
     end
     local camera = pick("view")
@@ -5093,7 +5165,7 @@ function lobby.open()
         table.insert(rows, 8, kit.choice("Bet", stakes, 1, nil, { id = "bet" }))
     end
     if not net.ours then
-        rows[#rows + 1] = kit.choice("Crowd", { "Empty", "Half Full", "Full" }, CROWD > 0 and 3 or 1, nil, { id = "crowd" })
+        rows[#rows + 1] = kit.choice("Crowd", { "Empty", "A Few", "Many" }, CROWD > 0 and 2 or 1, nil, { id = "crowd" })
         rows[#rows + 1] = kit.toggle("Umpire and Line Judges", OFFICIALS, nil, { id = "officials" })
     end
     rows[#rows + 1] = kit.choice("Scoreboard", boards, math.clamp(BOARD, 1, #boards), nil, { id = "board" })
@@ -5236,8 +5308,6 @@ local function next_point(cut)
     end
     if score.over ~= nil then
         local won = score.over == "you"
-        record[won and "won" or "lost"] = record[won and "won" or "lost"] + (DEMO and 0 or 1)
-        save()
         voice.any(won and you or her, { "won", "did", "smug", "taunt" }, 1.2)
         voice.any(won and her or you, { "lost", "high", "why" }, 4.0)
         if her.guest == nil then
@@ -5245,8 +5315,7 @@ local function next_point(cut)
         end
         local many = rules.sets > 1 and "sets_" or "games_"
         say((won and "You win" or her.name .. " wins") .. " the match, " .. score[many .. "you"] .. " - " .. score[many .. "her"] .. ". Longest rally: " .. (score.rally_best or 0) .. ".", 6.0)
-        local told = lobby.words.get(rules.mode == 2 and cup.over(won) or (won and "Nice match! " or "Close one. ") .. "Won " .. record.won .. ", lost " .. record.lost .. ".")
-        tip(told .. (lobby.money.said() or ""), 8)
+        cup.tells()
         if not DEMO then
             tv.numbers()
         end
@@ -5415,7 +5484,7 @@ local function ai_serves(who)
     serve_swing(who, function(x, y, z)
         local box, second = hw >= 0.0 and -1.0 or 1.0, score.second
         local miss = math.random(100) <= (second and ({ 16, 8, 5, 3 })[rules.level] or ({ 42, 32, 26, 22 })[rules.level])
-        book.serve(who, x, y, z, box, box * between(0.8, 1.9 + 0.5 * rules.level), (second and 0.0 or 0.25) + 0.13 * rules.level, miss)
+        book.serve(who, x, y, z, box, box * between(0.8, 1.9 + 0.5 * rules.level), (second and 0.0 or 0.25) + 0.13 * rules.level + 0.08 * book.POWER[rules.level], miss)
     end)
 end
 
@@ -5567,7 +5636,7 @@ local function play(dt)
             say(rules.mode == 3 and "Practice with " .. her.name .. ". " .. KEY .. " ends it." or (rules.mode == 2 and "Leonida Open, " .. cup.ROUNDS[cup.data.round]:lower() .. ". " or "") .. "You play " .. her.name .. ". " .. (rules.sets > 1 and "Best of " .. rules.sets .. " sets, " or "First to ") .. rules.games .. (rules.games == 1 and " game" or " games")
                 .. (rules.sets > 1 and " each. " or ". ") .. KEY .. " stops the match.", 5.0)
             board() -- it also finds out who you are
-            local bet = lobby.money.starts(rules, (net.ours or rules.crowd <= 0) and her.name or nil)
+            local bet = lobby.money.starts(rules, (net.ours or crew.present() < 5) and her.name or nil)
             if bet ~= nil then
                 tip(bet, 6)
             end
@@ -5592,6 +5661,7 @@ local function play(dt)
     elseif state == "pause" and clock - since > 1.5 then
         next_point()
     elseif state == "hers" then
+        book.expects(her, dt)
         if rules.mode == 3 then
             cup.feed()
         else
@@ -5603,7 +5673,7 @@ local function play(dt)
             end
         end
     elseif state == "yours" then
-        stance(her)
+        book.expects(her, dt)
         if you.ai then
             ai_serves(you)
         end
@@ -5718,8 +5788,11 @@ vise.on_tick(function(dt)
             elseif state == "lobby" then
                 stop("you closed the screen")
             elseif state ~= "leaves" and state ~= "enters" then
+                local told = score ~= nil and score.result ~= nil -- then there is already something to read
                 stop("you pressed " .. KEY)
-                tip(rules.mode == 3 and "Your best rally: " .. record.best .. "." or "Match over. Press " .. KEY .. " to play again.", 4)
+                if not told then
+                    tip(rules.mode == 3 and "Your best rally: " .. record.best .. "." or "Match over. Press " .. KEY .. " to play again.", 4)
+                end
             end
         end
         if DEMO and state == "off" and swings == 0 and clock > 3.0 and clock - since > 5.0 then

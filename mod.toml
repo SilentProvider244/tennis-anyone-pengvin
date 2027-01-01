@@ -1,5 +1,5 @@
 name = "Tennis, Anyone? (Port)"
-version = "0.1.1-pengvin.3"
+version = "0.1.1-pengvin.4"
 author = "JCdaLord (port: SilentProvider244)"
 description = "Port: play tennis on the courts, with matches, a tournament, practice, a crowd and an umpire. Step into a yellow circle or press T."
 library = "libtennis_anyone.so"

@@ -7,10 +7,23 @@ sed -n "/ui_kit.luau/,/^K\$/p" "$H/money.sh" | sed '1d;$d' | sed 's/label = labe
 cat > "$D/sim.luau" <<'K'
 local wallet = 20000
 BONES = @BONES@
+PACE = @PACE@
+STUCK = @STUCK@
 local log = nil
 function STEP(w)
 	w.N["VISE::_ADD_CASH"] = function(_, n) wallet = math.max(wallet + n, 0) return wallet end
-	w.N["TASK::TASK_GO_TO_COORD_ANY_MEANS"] = function(h, x, y, z) if w.E[h] then w.E[h].p = { x, y, z + 1 } end end -- at once, or nobody gets a serve back
+	-- She has to run: 2.3 metres in the first 0.6 seconds, as its author measured it in the title, and then PACE metres a second.
+	RUN = function(dt)
+		local her, place, world = SIM()
+		if her == nil or her.ped == nil or her.goal == nil or w.E[her.ped] == nil or her.goal.steps ~= nil or her.stance then SINCE = 0 return end
+		if her.goal ~= GOAL then GOAL, SINCE = her.goal, 0 end
+		SINCE += dt
+		if her.goal.off ~= nil and SINCE < 0.75 and STUCK then return end -- as measured in the title on 1 January 2027: nothing for 0.75 seconds
+		local u, v = place(her) local du, dv = her.goal.u - u, her.goal.w - v local far = math.sqrt(du * du + dv * dv)
+		if far < 0.05 then return end
+		local step = math.min((SINCE < 0.6 and SINCE / 0.6 * 2.0 * 3.83 or PACE) * dt, far)
+		local e = w.E[her.ped] local x, y = world(u + du / far * step, v + dv / far * step, 0.0) e.p = { x, y, e.p[3] }
+	end
 	w.E[w.ME].p = { 465, -510, 11 }
 	local at = { 12, 0 } -- the save's own clock, and after 30 seconds the scene sets it
 	w.N["CLOCK::GET_CLOCK_HOURS"] = function() return at[1] end
@@ -23,6 +36,8 @@ end
 WATCH = true
 require("match")
 K
-sed -i "s/@BONES@/${3:-false}/" "$D/sim.luau"
+sed -i "s/@BONES@/${3:-false}/; s/@PACE@/${4:-4.5}/; s/@STUCK@/${5:-true}/" "$D/sim.luau"
 sed -i 's/log = function(t) if/log = function(t) if WATCH and (t:find("TEST", 1, true) or t:find("money:") or t:find("match,") or t:find("rror")) then print(t) end if/' "$D/match.luau"
+echo 'SIM = function() return her, place, world end' >> "$D/tennis_anyone.luau"
+sed -i 's/for _, f in ticks do reset()/if RUN then RUN(1 \/ 30) end for _, f in ticks do reset()/' "$D/match.luau"
 "$1" "$D" "$D/sim.luau"
