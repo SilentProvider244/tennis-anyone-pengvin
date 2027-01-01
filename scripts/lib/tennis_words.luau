@@ -42,6 +42,8 @@ local LIST = {
 	["Run to the ring and press when it's yellow. ~INPUT_ATTACK~ topspin, ~INPUT_AIM~ slice, ~INPUT_CONTEXT_Y~ lob."] = "Lauf zum Ring und drück, wenn er gelb ist. ~INPUT_ATTACK~ Topspin, ~INPUT_AIM~ Slice, ~INPUT_CONTEXT_Y~ Lob.",
 	["Run to the ring and click when it's yellow. Left: topspin. Right: slice, with S a drop shot. Q: lob."] = "Lauf zum Ring und klick, wenn er gelb ist. Links: Topspin. Rechts: Slice, mit S ein Stoppball. Q: Lob.",
 	["Step into the yellow circle to play tennis."] = "Tritt in den gelben Kreis, um Tennis zu spielen.",
+	Bet = "Wette", None = "Keine", ["Too little cash"] = "Zu wenig Bargeld",
+	["The match doesn't count, and neither does your bet. You keep your money."] = "Das Match zählt nicht und deine Wette auch nicht. Du behältst dein Geld.",
 	["Let. Second serve."] = "Netz. Zweiter Aufschlag.", ["Let. First serve."] = "Netz. Erster Aufschlag.", ["Fault. Second serve."] = "Fehler. Zweiter Aufschlag.",
 }
 
@@ -50,6 +52,7 @@ local WHY = { ["you're gone"] = "du bist gerade nicht da", ["you're dead"] = "du
 local ROUND = { ["quarter-final"] = "Viertelfinale", ["semi-final"] = "Halbfinale", final = "Finale" }
 local NUMBER = { love = "null", fifteen = "fünfzehn", thirty = "dreißig", forty = "vierzig" }
 local function first(s) return s:sub(1, 1):upper() .. s:sub(2) end
+local function dollars(s) return (s:gsub(",", ".")) .. " $" end -- $1,500 is 1.500 $
 
 -- Sentences with names and numbers in them.
 local SHAPES = {
@@ -69,6 +72,15 @@ local SHAPES = {
 	{ "^Practice with (.-)%. (.-) ends it%.$", function(n, k) return "Training mit " .. n .. ". " .. k .. " beendet es." end },
 	{ "^(.-) wins? the match, (%d+) %- (%d+)%. Longest rally: (%d+)%.$", function(n, a, b, r) return (n == "You" and "Du gewinnst" or n .. " gewinnt") .. " das Match, " .. a .. " : " .. b .. ". Längster Ballwechsel: " .. r .. "." end },
 	{ "^Nice match! Won (%d+), lost (%d+)%.$", function(a, b) return "Starkes Match! Siege: " .. a .. ", Niederlagen: " .. b .. "." end },
+	{ "^%$([%d,]+)$", dollars },
+	{ "^Win: %+%$([%d,]+)   Loss: %-%$([%d,]+)$", function(a, b) return "Sieg: +" .. dollars(a) .. "   Niederlage: -" .. dollars(b) end },
+	{ "^Prize money for this round: %$([%d,]+)$", function(a) return "Preisgeld in dieser Runde: " .. dollars(a) end },
+	{ "^Prize money: %$([%d,]+)%.$", function(a) return "Preisgeld: " .. dollars(a) .. "." end },
+	{ "^Your bet is on%. Win: %+%$([%d,]+)%. Loss: %-%$([%d,]+)%.$", function(a, b) return "Deine Wette gilt. Sieg: +" .. dollars(a) .. ". Niederlage: -" .. dollars(b) .. "." end },
+	{ "^You don't have %$([%d,]+) anymore, so there is no bet%.$", function(a) return "Du hast keine " .. dollars(a) .. " mehr, deshalb gibt es keine Wette." end },
+	{ "^The crowd pays you %$([%d,]+)%.$", function(a) return "Das Publikum zahlt dir " .. dollars(a) .. "." end },
+	{ "^(.-) pays you %$([%d,]+)%.$", function(n, a) return n .. " zahlt dir " .. dollars(a) .. "." end },
+	{ "^Your bet costs you %$([%d,]+)%.$", function(a) return "Deine Wette kostet dich " .. dollars(a) .. "." end },
 	{ "^Close one%. Won (%d+), lost (%d+)%.$", function(a, b) return "Das war knapp. Siege: " .. a .. ", Niederlagen: " .. b .. "." end },
 }
 

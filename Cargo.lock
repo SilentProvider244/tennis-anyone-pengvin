@@ -91,7 +91,7 @@ dependencies = [
 
 [[package]]
 name = "tennis-anyone"
-version = "0.1.1-pengvin.2"
+version = "0.1.1-pengvin.3"
 dependencies = [
  "pengvin-mod",
  "vise-bridge",

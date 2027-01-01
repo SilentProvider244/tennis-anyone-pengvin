@@ -74,6 +74,7 @@ local function run(sec) for _ = 1, sec * 30 do now += 1 / 30
 	for _, q in queue do made += 1 E[H(q.k .. made)] = q end queue = {}
 	for _, f in ticks do reset() f(1 / 30) if steps() > top then top, where = steps(), "tick bei " .. math.floor(now) end end
 	if HUD then reset() HUD(1 / 30) if steps() > top then top, where = steps(), "hud bei " .. math.floor(now) end end hit = {} end end
+if STEP then STEP({ run = run, hit = hit, N = N, E = E, ME = ME, store = store, press = function(k) hit[k] = true end, most = function() return top end }) return end -- tests/money.luau plays here
 run(8) hit.T = true run(LONG or 240)
 print("hoechste Schritte", top, where) local n = 0 for _ in shown do n += 1 end print("Texte gezeigt", n) for t in shown do print("  ", t) end
 if LOG then for k in unknown do print("ohne Nachbau", k) end end

@@ -5,9 +5,17 @@ This is a **port** of the mod [Tennis, Anyone?](https://github.com/JCdaLord/tenn
 ## Play
 Needs the VISE mod (1.0.0 or newer) in PengVIn. Press **T**, or step into the yellow circle at a court, and pick opponent, sets, difficulty and time of day.
 
+## Prize money and bets (added by the port)
+- **Prize money:** every round you win at the Leonida Open pays, in cash. Quarter-final $1,000, semi-final $3,000, final $10,000 when played on Hard; a quarter of it on Easy, half on Medium, one and a half times on Pro. The tournament gets harder by itself from round to round, and what counts is the difficulty of the round.
+- **Bets:** the row **Bet** on the match screen, from $100 to $5,000 and never more than you have on you. It starts at "None" for every match. A win brings 10 % of the stake on Easy, 50 % on Medium, 150 % on Hard and 300 % on Pro. A lost match costs the stake.
+- A match that is won with fewer than three games pays less, in proportion.
+- The stake stays in your wallet until the last ball. If the match is called off, for whatever reason, it costs nothing.
+- To switch either off, set `PRIZES` or `BETS` to `false` in `scripts/lib/tennis_money.luau`.
+
 ## Changed in the port
 - Wrapped as a native PengVIn mod that hands its script and models to VISE.
 - `TASK_SMART_FLEE_PED` does not exist in game version 1.0.2.1; replaced by `TASK_FLEE_PED`.
+- Prize money and bets, see above (`scripts/lib/tennis_money.luau`). Without a bet, and outside the tournament, everything plays as in the original.
 - German: the mod follows the language of the game (`scripts/lib/tennis_words.luau`).
 
 ## Credits

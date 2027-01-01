@@ -113,6 +113,9 @@ end
 do -- PengVIn port: German words, see lib/tennis_words.luau
     local ok, words = pcall(require, "tennis_words")
     lobby.words = ok and type(words) == "table" and words or { get = function(t) return t end, board = function(t) return t end, kit = function(k) return k end, tick = function() end }
+    -- PengVIn port: prize money and bets, see lib/tennis_money.luau. Without the file there are none.
+    local there, money = pcall(require, "tennis_money")
+    lobby.money = there and type(money) == "table" and money.setup(call, log, lobby.words.get) or setmetatable({}, { __index = function() return function() end end })
 end
 
 local function tip(text, seconds)
@@ -930,6 +933,7 @@ local function point_to(who, why, how)
             score.past[#score.past + 1] = { score.games_you, score.games_her }
             if math.max(score.sets_you, score.sets_her) * 2 > rules.sets then
                 score.over = who
+                lobby.money.decided(who == "you", me)
                 text = text .. " Game, set and match, " .. name .. "."
             else
                 score.games_you, score.games_her = 0, 0
@@ -4706,6 +4710,12 @@ local function clean_up()
         call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", me, before, true, 0, false, false, 0)
     end
     court, net, ball, you, her, shot, before = nil, nil, nil, nil, nil, nil, nil
+    local off, rest = lobby.money.off(), lobby.money.said() or ""
+    if off then
+        tip("The match doesn't count, and neither does your bet. You keep your money.", 5)
+    elseif rest ~= "" then -- you left right after the last ball
+        tip(rest:sub(2), 5)
+    end
 end
 
 local function stop(why)
@@ -4805,6 +4815,9 @@ end
 function cup.over(won)
     local d = cup.data
     d.out = not won
+    if won then
+        lobby.money.round(d.round, rules, me)
+    end
     repeat
         local list, winners = cup.list(d.round), {}
         for i = 1, #list, 2 do
@@ -4976,6 +4989,7 @@ function lobby.read(menu)
         cup.look()
         rules.level = math.clamp(rules.level + cup.data.round - 2, 1, 4)
     end
+    lobby.money.choose(menu)
     rules.hour = lobby.HOURS[pick("hour")] or nil
     if not net.ours then
         local full = CROWD > 0 and math.clamp(CROWD, 1, 100) or 75
@@ -5005,7 +5019,8 @@ function lobby.taste(menu)
         lobby.tells = clock + 8.0
     end
     lobby.level = level
-    menu.footer = lobby.words.get(lobby.tells ~= nil and clock < lobby.tells and lobby.LEVELS[tonumber(level) or 1] or lobby.record())
+    local means = lobby.tells ~= nil and clock < lobby.tells and lobby.LEVELS[tonumber(level) or 1] or nil
+    menu.footer = lobby.words.get(lobby.money.line(menu, cup.data, clock, lobby.SETS, lobby.GAMES, means) or means or lobby.record())
     local _, board = menu:value("board")
     board = math.clamp(tonumber(board) or 1, 1, #hud.STYLES)
     if board ~= hud.look then
@@ -5015,7 +5030,7 @@ function lobby.taste(menu)
     lobby.boards = lobby.boards or 0.0
     local _, mode = menu:value("mode")
     cup.shown = mode == 2
-    for id, without in pairs({ other = 2, sets = 3, games = 3, crowd = 3, officials = 3 }) do -- rows that mean nothing in a mode
+    for id, without in pairs({ other = 2, sets = 3, games = 3, crowd = 3, officials = 3, bet = 3 }) do -- rows that mean nothing in a mode
         local row = menu:get(id)
         if row ~= nil then
             row.hidden = mode == without
@@ -5073,6 +5088,10 @@ function lobby.open()
         kit.choice("Difficulty", { "Easy", "Medium", "Hard", "Pro" }, LEVEL, nil, { id = "level" }),
         kit.choice("Time of Day", { "Now", "Morning", "Midday", "Evening", "Night" }, 1, nil, { id = "hour", key = false }),
     }
+    local stakes = lobby.money.options()
+    if stakes ~= nil then
+        table.insert(rows, 8, kit.choice("Bet", stakes, 1, nil, { id = "bet" }))
+    end
     if not net.ours then
         rows[#rows + 1] = kit.choice("Crowd", { "Empty", "Half Full", "Full" }, CROWD > 0 and 3 or 1, nil, { id = "crowd" })
         rows[#rows + 1] = kit.toggle("Umpire and Line Judges", OFFICIALS, nil, { id = "officials" })
@@ -5082,6 +5101,7 @@ function lobby.open()
     lobby.boards, lobby.level, lobby.tells = nil, nil, nil
     lobby.menu = kit.menu("Tennis", rows, { save = "tennis_anyone", blur = false, footer = lobby.words.get(lobby.record()), on_close = lobby.closed })
     lobby.menu:set_value("hour", 1) -- the time of day is a wish for one match
+    lobby.menu:set_value("bet", 1) -- and so is a bet
     go("lobby")
     local _, suit = lobby.menu:value("outfit")
     lobby.peek = 0.0
@@ -5225,7 +5245,8 @@ local function next_point(cut)
         end
         local many = rules.sets > 1 and "sets_" or "games_"
         say((won and "You win" or her.name .. " wins") .. " the match, " .. score[many .. "you"] .. " - " .. score[many .. "her"] .. ". Longest rally: " .. (score.rally_best or 0) .. ".", 6.0)
-        tip(rules.mode == 2 and cup.over(won) or (won and "Nice match! " or "Close one. ") .. "Won " .. record.won .. ", lost " .. record.lost .. ".", 8)
+        local told = lobby.words.get(rules.mode == 2 and cup.over(won) or (won and "Nice match! " or "Close one. ") .. "Won " .. record.won .. ", lost " .. record.lost .. ".")
+        tip(told .. (lobby.money.said() or ""), 8)
         if not DEMO then
             tv.numbers()
         end
@@ -5546,6 +5567,10 @@ local function play(dt)
             say(rules.mode == 3 and "Practice with " .. her.name .. ". " .. KEY .. " ends it." or (rules.mode == 2 and "Leonida Open, " .. cup.ROUNDS[cup.data.round]:lower() .. ". " or "") .. "You play " .. her.name .. ". " .. (rules.sets > 1 and "Best of " .. rules.sets .. " sets, " or "First to ") .. rules.games .. (rules.games == 1 and " game" or " games")
                 .. (rules.sets > 1 and " each. " or ". ") .. KEY .. " stops the match.", 5.0)
             board() -- it also finds out who you are
+            local bet = lobby.money.starts(rules, (net.ours or rules.crowd <= 0) and her.name or nil)
+            if bet ~= nil then
+                tip(bet, 6)
+            end
             if her.guest ~= nil then
                 voice.say(you, "invite", 0.4)
                 voice.say(her, "accept", 1.6)
@@ -5712,6 +5737,10 @@ vise.on_tick(function(dt)
         me = call("PLAYER::PLAYER_PED_ID", "->h")
         lobby.touch()
         lobby.swaps()
+        local paid = lobby.money.tick(dt, me)
+        if paid ~= nil then
+            tip(paid, 5)
+        end
         if state == "lobby" or state == "dims" then
             view.ring = nil
         elseif state == "enters" or state == "leaves" then
