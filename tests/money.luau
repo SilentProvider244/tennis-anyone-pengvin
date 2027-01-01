@@ -13,6 +13,8 @@ function STEP(w)
 		wallet = math.max(wallet + n, 0)
 		return wallet
 	end
+	local plain = vise.log
+	vise.log = function(t) if LINES then print("[INFO] " .. t) end plain(t) end
 	local lang = 5
 	w.N["LOCALIZATION::GET_CURRENT_LANGUAGE"] = function() return lang end
 	vise.gameui.notice = function(_, _, t) table.insert(tips, t) return 1 end

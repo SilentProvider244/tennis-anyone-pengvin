@@ -63,15 +63,15 @@ function M.prize(round, level, games, sets)
 	return M.PRIZES and even((M.ROUNDS[round] or 0) * M.SHARES[level] * share(games, sets)) or 0
 end
 
-local function pay(n, text, me)
+local function pay(what, n, text, me) -- what: for the log
 	local before = purse()
 	local after = before ~= nil and book(n) or nil
 	if after ~= nil then
-		log(string.format("money: +%d, the wallet had %d and has %d", n, before, after))
+		log(string.format("money: %s, +%d, the wallet had %d and has %d", what, n, before, after))
 		news[#news + 1] = text
 	else
-		log("money: the wallet doesn't answer, +" .. n .. " comes later")
-		owed[#owed + 1] = { n = n, text = text, me = me, left = 30.0, wait = 1.0, before = before }
+		log("money: " .. what .. ", the wallet doesn't answer, +" .. n .. " comes later")
+		owed[#owed + 1] = { what = what, n = n, text = text, me = me, left = 30.0, wait = 1.0, before = before }
 	end
 end
 
@@ -142,7 +142,7 @@ function M.decided(won, me)
 	bet = nil
 	if b == nil then return end
 	if won then
-		pay(b.wins, b.who == nil and "The crowd pays you " .. M.text(b.wins) .. "." or b.who .. " pays you " .. M.text(b.wins) .. ".", me)
+		pay("bet won", b.wins, b.who == nil and "The crowd pays you " .. M.text(b.wins) .. "." or b.who .. " pays you " .. M.text(b.wins) .. ".", me)
 		return
 	end
 	local before = purse() or 0
@@ -155,7 +155,7 @@ end
 -- A round of the Leonida Open is won.
 function M.round(round, rules, me)
 	local n = M.prize(round, rules.level, rules.games, rules.sets)
-	if n > 0 then pay(n, "Prize money: " .. M.text(n) .. ".", me) end
+	if n > 0 then pay("prize of round " .. round, n, "Prize money: " .. M.text(n) .. ".", me) end
 end
 
 -- What there is to say about the money, in the language of the game, to put behind another sentence.
@@ -182,13 +182,13 @@ function M.tick(dt, me)
 	o.wait -= dt
 	if o.me ~= me or o.left <= 0.0 then
 		table.remove(owed, 1)
-		log("money: " .. o.n .. " could not be paid")
+		log("money: " .. o.what .. ", +" .. o.n .. " could not be paid")
 	elseif o.wait <= 0.0 then
 		o.wait = 1.0
 		local has = purse()
 		if has ~= nil and (o.before ~= nil and has >= o.before + o.n or book(o.n) ~= nil) then -- it may have arrived after all
 			table.remove(owed, 1)
-			log("money: +" .. o.n .. ", later")
+			log("money: " .. o.what .. ", +" .. o.n .. ", later")
 			return o.text
 		end
 	end
