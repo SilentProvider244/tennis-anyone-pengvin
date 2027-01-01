@@ -9,7 +9,16 @@ struct Tennis {
 
 impl NativeMod for Tennis {
     fn init(host: Host) -> Result<Self, String> {
-        Ok(Self { bridge: ViseBridgeMod::build(host, "tennis-anyone", None, None, Some("scripts"), Some("mods")) })
+        Ok(Self {
+            bridge: ViseBridgeMod::build(
+                host,
+                "tennis-anyone",
+                None,
+                None,
+                Some("scripts"),
+                Some("mods"),
+            ),
+        })
     }
 
     fn register(&self, _host: Host) -> Result<(), String> {

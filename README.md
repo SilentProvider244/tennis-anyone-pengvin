@@ -16,4 +16,7 @@ Everything in the game itself is by JCdaLord, the 44 animation files and the sco
 ## Build
 `./build.sh` writes the mod to `dist/tennis-anyone`.
 
-Licences: `LICENSE-TENNIS.txt`, `LICENSE-VISE.txt`, `LICENSE-pengvin-mod.txt`.
+## Licences
+- The mod by JCdaLord, and what this port changes in it: MIT, `LICENSE-TENNIS.txt`.
+- `libtennis_anyone.so` links `crates/vise-bridge`, which is GPL-3.0-or-later (`LICENSE-GPL-3.0.txt`); its VISE headers are MIT, `LICENSE-VISE.txt`. The library as a whole is therefore under GPL-3.0-or-later.
+- `crates/pengvin-mod`: MIT, `LICENSE-pengvin-mod.txt`.
