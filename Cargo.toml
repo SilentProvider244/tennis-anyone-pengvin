@@ -1,0 +1,21 @@
+[package]
+name = "tennis-anyone"
+description = "Tennis, Anyone? for PengVIn (port)"
+version = "0.1.1-pengvin.1"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pengvin-mod = { path = "crates/pengvin-mod" }
+vise-bridge = { path = "crates/vise-bridge" }
+
+[profile.release]
+strip = true
+
+[lints.rust]
+warnings = "deny"
+
+[workspace]
