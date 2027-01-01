@@ -16,6 +16,7 @@ Needs the VISE mod (1.0.0 or newer) in PengVIn. Press **T**, or step into the ye
 - Wrapped as a native PengVIn mod that hands its script and models to VISE.
 - `TASK_SMART_FLEE_PED` does not exist in game version 1.0.2.1; replaced by `TASK_FLEE_PED`.
 - Prize money and bets, see above (`scripts/lib/tennis_money.luau`). Without a bet, and outside the tournament, everything plays as in the original.
+- A match goes on when VISE can't turn bones, which happens when another mod (Kerosene, for example) uses the same function of the game. It used to end after a few seconds. Arms and racket then follow the animations alone.
 - German: the mod follows the language of the game (`scripts/lib/tennis_words.luau`).
 
 ## Credits

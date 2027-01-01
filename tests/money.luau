@@ -136,6 +136,15 @@ function STEP(w)
 
 	-- 9. In English.
 	lang = 0 w.run(5) fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) MENU:set_value("level", 4) w.run(0.2) is(MENU.footer, "Win: +$15,000   Loss: -$5,000") play() is(about("Your bet is on. Win: +$15,000. Loss: -$5,000."), true) wins("you") over() is(about("pays you $15,000."), true)
+	-- 10. VISE can't turn bones while another mod sits on the same function of the game (Kerosene, VISF). Seen in the title on 1 January 2027:
+	-- the call throws every tick, and after eight of them the match was over. It has to go on without.
+	local asked = 0
+	for _, n in { "SET_ROTATION", "SET_OFFSET", "CLEAR", "CLEAR_ALL" } do
+		w.N["VISE::_PED_BONE_" .. n] = function() asked += 1 error("vise.native.call resolve failed for 'VISE::_PED_BONE_" .. n .. "': not_found", 0) end
+	end
+	ERR = nil fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) play() w.press(1) w.run(12) is(H.state() ~= "off", true, "goes on without bones") is(asked > 0, true, "bones asked")
+	wins("you") over() is(#booked, 1) is(ERR, nil)
+
 	assert(w.most() < 120000)
 	print("money ok", checks, "most steps", w.most())
 end

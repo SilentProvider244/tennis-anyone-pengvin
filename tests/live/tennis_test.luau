@@ -2,7 +2,8 @@
 -- It presses the mod's own keys: T, the serve, the strokes and W A S D. They exist only inside this script; nothing is sent to the game or the desktop.
 -- Who wins a point, the score and the money are left to the mod. Every line begins with [TEST].
 local T = {}
-local LIMIT = 372.0 -- seconds from the first moment at the court, then it ends by itself
+local SHORT = false -- true in the short test: one match, for pictures of the strokes
+local LIMIT = SHORT and 166.0 or 372.0 -- seconds from the first moment at the court, then it ends by itself
 local real = vise
 local tap, held = {}, {}
 local H = nil -- the inside of the script
@@ -12,7 +13,9 @@ local nth, finals, title, game = 0, 0, false, {}
 local ok_n, bad_n, seen = 0, 0, {}
 local shots, tries, last_state = 0, 0, nil
 
-local function log(text) real.log(("[TEST] " .. text):sub(1, 250)) end
+local zero, bones = nil, { yes = 0, no = 0 }
+-- The log has no times. t counts from the clock of the scene, so it is the number in the name of a picture.
+local function log(text) real.log(("[TEST] " .. text .. (zero ~= nil and string.format("  (t=%.1f)", now - zero) or "")):sub(1, 250)) end
 local function good(text) ok_n += 1 log("OK " .. text) end
 local function bad(text) bad_n += 1 log("FEHLER " .. text) end
 local function go(what) step, since = what, now end
@@ -52,6 +55,18 @@ function T.wrap()
 		if k == "gameui" and type(real.gameui) == "table" then return ui end
 		return real[k]
 	end })
+end
+
+-- lib/tennis_swings.luau sees this: does the game take the arms and the racket hand?
+function T.bones()
+	local native = setmetatable({ call = function(name, ...)
+		if name ~= "VISE::_PED_BONE_SET_ROTATION" then return real.native.call(name, ...) end
+		local ok, took = pcall(real.native.call, name, ...)
+		if ok and took == true then bones.yes += 1 else bones.no += 1 if bones.why == nil then bones.why = tostring(took) end end
+		if not ok then error(took, 0) end
+		return took
+	end }, { __index = real.native })
+	return setmetatable({ native = native }, { __index = function(_, k) if k == "native" then return native end return real[k] end })
 end
 
 function T.hook(inside) H = inside end
@@ -99,6 +114,7 @@ local function play()
 			if you.swing.serve and you.swing.hit_at - clock < 0.1 and you.swing.hit_at > clock and not game.tossed then
 				game.tossed = true
 				tap[1] = true
+				log("Schlag: Aufschlag")
 			end
 		elseif you.wait ~= nil and (math.abs(u - you.wait.u) > 0.35 or math.abs(w - you.wait.w) > 0.35) and clock - H.since() < 12.0 then
 			walk(u, w, you.wait.u, you.wait.w, 0.2)
@@ -126,6 +142,7 @@ local function play()
 					shots += 1
 					stand()
 					tap[1] = true
+					log(string.format("Schlag: Ball in %.2f s, %.1f m weg", spot.t - clock, spot.far))
 				end
 			end
 		end
@@ -136,7 +153,8 @@ end
 
 local function opens()
 	nth += 1
-	if nth == 1 then game = { what = "Einzelmatch", mode = 1, games = 1 }
+	if SHORT then game = { what = "Match bis 2 Spiele", mode = 1, games = 2 }
+	elseif nth == 1 then game = { what = "Einzelmatch", mode = 1, games = 1 }
 	elseif not title and finals < 3 then
 		finals += 1
 		game = { what = "Finale", mode = 2, games = 1 }
@@ -148,6 +166,9 @@ end
 
 local function ends(why)
 	stand()
+	local all = bones.yes + bones.no
+	log(string.format("Arm- und Schlägerhaltung: %d von %d angenommen%s", bones.yes, all, bones.why and ", sonst: " .. bones.why or ""))
+	if SHORT then if all > 0 and bones.no == 0 then good("Haltungen wirken") else bad("Haltungen wirken nicht") end end
 	log(string.format("FERTIG: %s. %d OK, %d FEHLER, %d Schläge, %.0f s, %d $ in der Tasche", why, ok_n, bad_n, shots, now - (begun or now), purse()))
 	go("done")
 end
@@ -173,10 +194,10 @@ function T.before(dt)
 			T.there = (T.there or 0.0) + dt
 			local on, clock = called()
 			if on and T.on == nil then
-				T.on = T.there
+				T.on, zero = T.there, now
 				log("Spieluhr " .. clock .. ", die Szene ist fertig mit dem Versetzen")
 			elseif T.there > 150.0 and T.on == nil then
-				T.on = T.there
+				T.on, zero = T.there, now
 				log("Spieluhr zeigt " .. clock .. " statt 12:07, Start trotzdem nach 150 s")
 			end
 			if T.on ~= nil and T.there > T.on + 2.0 then

@@ -1,9 +1,15 @@
-# Puts the test player into a copy of the built mod: python3 -I build.py dist/tennis-anyone TARGET
+# Puts the test player into a copy of the built mod: python3 -I build.py dist/tennis-anyone TARGET [kurz]
 import os, shutil, sys
-src, out = sys.argv[1:]
+src, out = sys.argv[1:3]; short = sys.argv[3:] == ["kurz"]
 shutil.rmtree(out, ignore_errors=True); shutil.copytree(src, out)
 here = os.path.dirname(os.path.abspath(__file__))
-shutil.copy(os.path.join(here, 'tennis_test.luau'), os.path.join(out, 'scripts/lib/tennis_test.luau'))
+t = open(os.path.join(here, 'tennis_test.luau'), encoding='utf-8').read()
+assert t.count('local SHORT = false') == 1
+if short: t = t.replace('local SHORT = false', 'local SHORT = true')
+open(os.path.join(out, 'scripts/lib/tennis_test.luau'), 'w', encoding='utf-8').write(t)
+q = os.path.join(out, 'scripts/lib/tennis_swings.luau'); m = open(q, encoding='utf-8').read(); assert m.startswith('--') and m.count('local call = vise.native.call') == 1
+m = 'local vise = require("tennis_test").bones() ' + m; assert len(m.encode()) <= 262144
+open(q, 'w', encoding='utf-8').write(m)
 p = os.path.join(out, 'scripts/tennis_anyone.luau'); s = open(p, encoding='utf-8').read()
 s = 'local vise = require("tennis_test").wrap() ' + s  # the first line is a comment, so no line moves
 s += '''

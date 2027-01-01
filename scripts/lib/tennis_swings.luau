@@ -183,6 +183,22 @@ local HOLD = {
 }
 
 local call = vise.native.call
+
+-- PengVIn port: VISE can only turn bones when no other mod sits on the same function of the game. If it can't, the call isn't there at all, and that used to
+-- end the match. Now the arms stay as the animations have them.
+local stiff = false
+local function bend(name, ...)
+    if stiff then
+        return
+    end
+    local ok, why = pcall(call, name, ...)
+    if not ok and string.find(tostring(why), "not_found", 1, true) ~= nil then
+        stiff = true
+        vise.log("[tennis] VISE can't turn bones here, so arms and racket follow the animations alone. Another mod may use the same function of the game.")
+    elseif not ok then
+        error(why, 0)
+    end
+end
 local floor, sqrt = math.floor, math.sqrt
 
 -- Quaternions { x, y, z, w } and vectors ------------------------------------------------------------------------------------------------
@@ -374,7 +390,7 @@ local function close(o, side, k, share) -- share: 1 a fist around the handle .. 
     for _, f in ipairs(list) do
         if f[1] ~= nil and f[1] >= 0 then
             local much = f[5] and 1.0 or share -- the bones in the palm always lie the same way
-            call("VISE::_PED_BONE_SET_ROTATION", "h,i32,f32,f32,f32,f32->b", o.ped, f[1], f[2] * much, f[3] * much, f[4] * much, k)
+            bend("VISE::_PED_BONE_SET_ROTATION", "h,i32,f32,f32,f32,f32->b", o.ped, f[1], f[2] * much, f[3] * much, f[4] * much, k)
         end
     end
 end
@@ -414,7 +430,7 @@ end
 
 local function set(o, i, q, k)
     local x, y, z, w = q[1], q[2], q[3], q[4]
-    call("VISE::_PED_BONE_SET_ROTATION", "h,i32,f32,f32,f32,f32->b", o.ped, o.index[i], math.deg(math.atan2(2.0 * (y * z + w * x), 1.0 - 2.0 * (x * x + y * y))),
+    bend("VISE::_PED_BONE_SET_ROTATION", "h,i32,f32,f32,f32,f32->b", o.ped, o.index[i], math.deg(math.atan2(2.0 * (y * z + w * x), 1.0 - 2.0 * (x * x + y * y))),
         math.deg(math.asin(math.clamp(2.0 * (w * y - x * z), -1.0, 1.0))), math.deg(math.atan2(2.0 * (x * y + w * z), 1.0 - 2.0 * (y * y + z * z))), k)
 end
 
@@ -638,7 +654,7 @@ function body:pose(name, t, high, much, dt)
         end
         return
     end
-    call("VISE::_PED_BONE_SET_OFFSET", "h,i32,f32,f32,f32,f32->b", self.ped, self.index[ROOT], root[1], root[2], root[3], much)
+    bend("VISE::_PED_BONE_SET_OFFSET", "h,i32,f32,f32,f32,f32->b", self.ped, self.index[ROOT], root[1], root[2], root[3], much)
     for i = 1, #BONES do
         set(self, i, p[i], much)
     end
