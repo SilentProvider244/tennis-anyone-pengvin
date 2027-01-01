@@ -4,10 +4,10 @@
 local T = {}
 local MODE = "lang" -- build.py puts it in: lang, kurz (pictures of the strokes), mittel, schwer, lucia (how good is the other player?), stadion (people in the stands), turnier (all three rounds), verlust (a lost bet), kraft (the player of mensch, first on medium, then on hard, in one match, and it ends when there are enough points), mensch, menschs (mittel and schwer, but this player is no machine: sees the ball late, stands a little wrong, is often too early or too late, and sometimes misses), fps (what do the people cost?), sofort (T right after the match point: a round won, and the next one lost)
 local SHORT, RIVAL = MODE == "kurz", MODE == "mittel" or MODE == "schwer" or MODE == "lucia" or MODE == "stadion" or MODE == "mensch" or MODE == "menschs" or MODE == "kraft"
-local QUICK, ENOUGH = MODE == "kraft" or MODE == "sofort", { [2] = { 8, 10 }, [3] = { 5, 7 } } -- serves and points; no pictures between the points; so much of each level is enough
+local QUICK, ENOUGH = MODE == "kraft" or MODE == "sofort" or MODE == "lucia", { [2] = { 8, 10 }, [3] = { 5, 7 } } -- serves and points; no pictures between the points; so much of each level is enough
 local HUMAN, HARD = MODE == "mensch" or MODE == "menschs" or MODE == "kraft", MODE == "schwer" or MODE == "menschs"
 local STADIUM = MODE == "stadion" or MODE == "fps"
-local LIMIT = MODE == "kraft" and 235.0 or MODE == "lang" and 372.0 or SHORT and 166.0 or 205.0 -- seconds from the first moment at the court, then it ends by itself
+local LIMIT = MODE == "kraft" and 235.0 or MODE == "lucia" and 120.0 or MODE == "lang" and 372.0 or SHORT and 166.0 or 205.0 -- seconds from the first moment at the court, then it ends by itself
 local real = vise
 local tap, held = {}, {}
 local H = nil -- the inside of the script
