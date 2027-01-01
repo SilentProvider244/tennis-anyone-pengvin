@@ -7,21 +7,21 @@
       "id": "tennis-anyone",
       "added": "2027-01-01T03:00:00Z",
       "name": "Tennis, Anyone? (port)",
-      "version": "0.1.1-pengvin.2",
+      "version": "0.1.1-pengvin.3",
       "author": "JCdaLord; PengVIn port by SilentProvider244",
-      "updated": "2027-01-01T05:23:10Z",
+      "updated": "2027-01-01T07:56:13Z",
       "category": "Gameplay",
       "summary": "The courts finally get a game: serve, smash and win the Leonida Open in front of a full crowd.",
-      "description": "Playable tennis on the courts of Leonida. Pick an opponent, the sets, the difficulty and the time of day, or enter the tournament. Ten new strokes from two-handed backhand to smash, slices, lobs and drop shots, an umpire, line judges, a crowd that reacts, and a television camera between the points. Away from a court it puts up a net where there is room. In English and German.",
+      "description": "Playable tennis on the courts of Leonida. Pick an opponent, the sets, the difficulty and the time of day, or enter the tournament. Ten new strokes from two-handed backhand to smash, slices, lobs and drop shots, an umpire, line judges, a crowd that reacts, and a television camera between the points. Winning rounds of the tournament pays prize money, and you can bet on your own match. Away from a court it puts up a net where there is room. In English and German.",
       "library": "libtennis_anyone.so",
-      "source": "https://github.com/SilentProvider244/tennis-anyone-pengvin/tree/86b9d07a0c2baa73845c5c62dd7004367c531063",
+      "source": "https://github.com/SilentProvider244/tennis-anyone-pengvin/tree/36527a8613174377d9c768b02c20676f8518195c",
       "cxx": false,
       "prebuilt": {
         "repo": "SilentProvider244/tennis-anyone-pengvin",
-        "tag": "v0.1.1-pengvin.2",
-        "asset": "Tennis-Anyone-0.1.1-pengvin.2.zip",
-        "sha256": "32d2cf9b4e75dc1193c70ff44b8b076e5430c22e31f25788d962cc7e0164c0eb",
-        "size": 4148274
+        "tag": "v0.1.1-pengvin.3",
+        "asset": "tennis-anyone-0.1.1-pengvin.3.zip",
+        "sha256": "06096c76313ddfa8a508c8830db099295a55620a3aa7cc972c04ec447663e633",
+        "size": 4153035
       },
       "requires": [
         "vise"
