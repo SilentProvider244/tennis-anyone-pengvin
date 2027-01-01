@@ -8,12 +8,13 @@ local M = {
 	PRIZES = true, -- prize money at the Leonida Open
 	BETS = true, -- the row "Bet" on the match screen
 	STAKES = { 100, 500, 1000, 2500, 5000 },
-	WINS = { 0.1, 0.5, 1.5, 3.0 }, -- what a stake of 1 wins: easy, medium, hard, pro
+	WINS = { [0] = 0.02, 0.1, 0.5, 1.5, 3.0 }, -- what a stake of 1 wins: very easy, easy, medium, hard, pro
 	ROUNDS = { 1000, 3000, 10000 }, -- quarter-final, semi-final, final
-	SHARES = { 0.25, 0.5, 1.0, 1.5 }, -- so much of it: easy, medium, hard, pro
+	SHARES = { [0] = 0.05, 0.25, 0.5, 1.0, 1.5 }, -- so much of it: very easy, easy, medium, hard, pro
 	FULL = 3, -- a match that is won with fewer games pays less, in proportion
 }
 local WALLET = 0x96F2DE61
+local levels = require("tennis_levels")
 local call, log, get = nil, nil, nil
 local stake, bet = nil, nil -- what the match screen says, and what counts in this match
 local owed = {} -- money that the game couldn't book at once
@@ -116,9 +117,9 @@ end
 -- The line at the bottom. First the bet, then what the script itself wants to say there, and then the prize money for a while.
 function M.line(menu, cup, clock, sets, games, other)
 	local mode, i = pick(menu, "mode"), pick(menu, "bet")
-	local level, many, long = math.clamp(pick(menu, "level"), 1, 4), sets[pick(menu, "sets")] or 1, games[pick(menu, "games")] or 3
+	local many, long = sets[pick(menu, "sets")] or 1, games[pick(menu, "games")] or 3
 	local round = mode == 2 and cup ~= nil and not cup.done and cup.round or 1
-	if mode == 2 then level = math.clamp(level + round - 2, 1, 4) end
+	local level = levels.pick(menu, mode == 2 and round or nil)
 	local now = mode .. "/" .. level .. "/" .. many .. "/" .. long .. "/" .. i
 	if now ~= key then key, tells = now, clock + 16.0 end
 	local n = mode ~= 3 and i > 1 and M.STAKES[i - 1] or nil

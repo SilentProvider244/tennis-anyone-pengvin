@@ -2,12 +2,15 @@
 -- It presses the mod's own keys: T, the serve, the strokes and W A S D. They exist only inside this script; nothing is sent to the game or the desktop.
 -- Who wins a point, the score and the money are left to the mod. Every line begins with [TEST].
 local T = {}
-local MODE = "lang" -- build.py puts it in: lang, kurz (pictures of the strokes), mittel, schwer, lucia (how good is the other player?), stadion (people in the stands), turnier (all three rounds), verlust (a lost bet), kraft (the player of mensch, first on medium, then on hard, in one match, and it ends when there are enough points), mensch, menschs (mittel and schwer, but this player is no machine: sees the ball late, stands a little wrong, is often too early or too late, and sometimes misses), fps (what do the people cost?), sofort (T right after the match point: a round won, and the next one lost)
+local MODE = "lang" -- build.py puts it in: lang, kurz (pictures of the strokes), mittel, schwer, lucia (how good is the other player?), stadion (people in the stands), turnier (all three rounds), verlust (a lost bet), kraft (the player of mensch, first on medium, then on hard, in one match, and it ends when there are enough points), mensch, menschs (mittel and schwer, but this player is no machine: sees the ball late, stands a little wrong, is often too early or too late, and sometimes misses), fps (what do the people cost?), hilfe (the overview of the controls: in the match screen, and in a match, and then some points on very easy), sofort (T right after the match point: a round won, and the next one lost)
 local SHORT, RIVAL = MODE == "kurz", MODE == "mittel" or MODE == "schwer" or MODE == "lucia" or MODE == "stadion" or MODE == "mensch" or MODE == "menschs" or MODE == "kraft"
-local QUICK, ENOUGH = MODE == "kraft" or MODE == "sofort" or MODE == "lucia", { [2] = { 8, 10 }, [3] = { 5, 7 } } -- serves and points; no pictures between the points; so much of each level is enough
-local HUMAN, HARD = MODE == "mensch" or MODE == "menschs" or MODE == "kraft", MODE == "schwer" or MODE == "menschs"
+local QUICK, ENOUGH = MODE == "kraft" or MODE == "sofort" or MODE == "lucia" or MODE == "hilfe", { [2] = { 8, 10 }, [3] = { 5, 7 } } -- serves and points; no pictures between the points; so much of each level is enough
+local HUMAN, HARD = MODE == "mensch" or MODE == "menschs" or MODE == "kraft" or MODE == "hilfe", MODE == "schwer" or MODE == "menschs"
 local STADIUM = MODE == "stadion" or MODE == "fps"
-local LIMIT = MODE == "kraft" and 235.0 or MODE == "lucia" and 120.0 or MODE == "lang" and 372.0 or SHORT and 166.0 or 205.0 -- seconds from the first moment at the court, then it ends by itself
+local LIMIT = MODE == "kraft" and 235.0 or MODE == "lucia" and 120.0 or MODE == "hilfe" and 135.0 or MODE == "lang" and 372.0 or SHORT and 166.0 or 205.0 -- seconds from the first moment at the court, then it ends by itself
+-- The player who is no machine. wait: seconds until the legs move, from and to. off: metres beside the best place. press, spread: seconds before the ball. blind: of 100 balls, a swing at nothing.
+-- After a match that was played by hand on medium on 1 January 2027: 2 of 12 points, a third of the balls out of reach by 0.2 to 1.4 metres, the button pressed 0.40 seconds before the ball, now and then 0.12 or 0.81.
+local LIKE = { wait = { 0.7, 1.0 }, off = 1.0, press = 0.40, spread = 0.45, blind = 3 }
 local real = vise
 local tap, held = {}, {}
 local H = nil -- the inside of the script
@@ -220,8 +223,8 @@ local function play()
 				game.late_for = shot
 				local luck = math.random(100)
 				local function bell() return (math.random() + math.random() + math.random()) * 2.0 / 3.0 - 1.0 end -- -1 to 1, mostly near 0
-				game.press = luck <= 8 and 0.95 or 0.38 + bell() * 0.3
-				game.du, game.dw, game.sees = bell() * 0.8, bell() * 0.8, clock + 0.3 + math.random() * 0.2
+				game.press = luck <= LIKE.blind and 0.95 or math.clamp(LIKE.press + bell() * LIKE.spread, 0.1, 0.84)
+				game.du, game.dw, game.sees = bell() * LIKE.off, bell() * LIKE.off, clock + LIKE.wait[1] + math.random() * (LIKE.wait[2] - LIKE.wait[1])
 			end
 			if HUMAN and clock < game.sees then stand() else walk(u, w, shot.spot.u + (game.du or 0.0), shot.spot.w + (game.dw or 0.0), 0.15) end
 			if game.hit ~= shot then
@@ -229,7 +232,7 @@ local function play()
 				if HUMAN and game.press > 0.9 then -- much too early: a swing at nothing
 					local soon = H.moment(you, clock + 0.12, clock + 1.3)
 					if soon ~= nil and soon.t - clock <= 1.1 then game.hit = shot tap[1] = true log("Schlag: viel zu früh") end
-				elseif spot ~= nil and spot.far <= 2.1 and spot.t - clock <= (game.press or 0.38) then
+				elseif spot ~= nil and (HUMAN or spot.far <= 2.1) and spot.t - clock <= (game.press or 0.38) then
 					game.hit = shot
 					shots += 1
 					stand()
@@ -258,6 +261,7 @@ local function opens()
 		local round = nth > 1 and d ~= nil and not d.done and d.round or 1
 		if round == 1 then H.cup.data = nil end -- a new draw
 		game = { what = ({ "Viertelfinale", "Halbfinale", "Finale" })[round], mode = 2, games = 1, round = round }
+	elseif MODE == "hilfe" then game = { what = "Match auf Sehr leicht", mode = 1, games = 3, level = 0 }
 	elseif SHORT then game = { what = "Match bis 2 Spiele", mode = 1, games = 2 }
 	elseif nth == 1 then game = { what = "Einzelmatch", mode = 1, games = 1 }
 	elseif not title and finals < 3 then
@@ -322,10 +326,10 @@ function T.before(dt)
 		if state == "lobby" and H.lobby.menu ~= nil then
 			good("Startbildschirm offen")
 			local menu = H.lobby.menu
-			for id, v in { mode = game.mode, other = game.other or 1, sets = 1, games = game.games, level = game.level or 1, hour = 1, crowd = game.crowd or 2, view = 2 } do row(menu, id, v) end
+			for id, v in { mode = game.mode, other = game.other or 1, sets = 1, games = game.games, level = (game.level or 1) + 1, hour = 1, crowd = game.crowd or 2, view = 2 } do row(menu, id, v) end
 			local bet = menu:get("bet")
 			if bet == nil or #bet.options < 2 then bad("keine Wette wählbar") else row(menu, "bet", 4) end
-			go("chooses")
+			go(MODE == "hilfe" and "helps" or "chooses")
 		elseif state == "off" and now - (game.asked or -9.0) > 4.0 then
 			tries += 1
 			if tries > 6 then bad("Startbildschirm öffnet sich nicht") go("ends") return end
@@ -335,6 +339,39 @@ function T.before(dt)
 		elseif late(60.0) then
 			bad("Startbildschirm nach 60 s nicht da, Zustand " .. state)
 			go("ends")
+		end
+	elseif step == "helps" then -- with the menu's own ways: down, select, back
+		local kit, help, menu = H.lobby.kit, H.lobby.help, H.lobby.menu
+		local function button(name) kit.input.set_test(name ~= nil and { [name] = true } or {}) end
+		local at = now - since
+		local n = game.help or 0
+		if menu == nil then kit.input.set_test(nil) bad("Startbildschirm ging zu") go("ends") return end
+		if n == 0 and at > 1.0 then
+			game.keep = tostring(menu:value("games")) .. "/" .. tostring(menu:value("level")) .. "/" .. tostring(menu:value("bet"))
+			log("Zeile 2 heißt: " .. tostring(menu.rows[2].label) .. ", eingestellt " .. game.keep) kit.input.set_device("keyboard") button("down") game.help = 1
+		elseif n == 1 and at > 1.2 then button() game.help = 2
+		elseif n == 2 and at > 1.8 then button("accept") game.help = 3
+		elseif n == 3 and at > 2.0 then
+			button() game.help = 4
+			if help.shown then good("Übersicht offen, Tastatur") else kit.input.set_test(nil) bad("Übersicht geht nicht auf") go("ends") end
+		elseif n == 4 and at > 9.0 then kit.input.set_device("pad") log("jetzt als Controller") game.help = 5
+		elseif n == 5 and at > 16.0 then button("back") game.help = 6
+		elseif n == 6 and at > 16.2 then button() game.help = 7
+		elseif n == 7 and at > 17.0 then
+			kit.input.set_test(nil)
+			local kept = tostring(menu:value("games")) .. "/" .. tostring(menu:value("level")) .. "/" .. tostring(menu:value("bet"))
+			if not help.shown and menu.is_open and state == "lobby" and kept == game.keep then good("zurück im Menü, Einstellungen gleich: " .. kept) else bad("nach Zurück: offen " .. tostring(menu.is_open) .. ", Zustand " .. state .. ", " .. kept) end
+			go("chooses")
+		end
+	elseif step == "plays" and MODE == "hilfe" and not game.helped then
+		stand()
+		local at = now - since
+		if state ~= "yours" then bad("unerwarteter Zustand " .. state) go("ends")
+		elseif at > 2.0 and at < 9.0 then held.C = true if at > 3.0 and not game.seen then game.seen = true if H.lobby.help.shown then good("Übersicht im Match, C gehalten") else bad("keine Übersicht im Match") end end
+		elseif at > 9.5 then
+			if not H.lobby.help.shown then good("C losgelassen, Übersicht weg, Match läuft weiter") else bad("Übersicht bleibt stehen") end
+			if H.rules.level == 0 then good("Stufe Sehr leicht") else bad("Stufe " .. tostring(H.rules.level)) end
+			game.helped = true
 		end
 	elseif step == "chooses" then
 		if late(3.0) then
@@ -385,6 +422,10 @@ function T.before(dt)
 			all.you.points, all.her.points = 0, 0
 			H.rules.level = 3
 			log("Ab jetzt auf Schwer, im selben Match")
+		end
+		if MODE == "hilfe" and state == "point" and stat.rallies >= 6 then
+			if stat.mine > stat.hers then good("ein ungenauer Spieler gewinnt auf Sehr leicht") else bad("ein ungenauer Spieler verliert auf Sehr leicht") end
+			ends("genug Punkte") return
 		end
 		if QUICK then
 			H.rules.cuts = false

@@ -12,7 +12,7 @@ local SLICE_KEYS, SLICE_PAD = { 2, "R" }, { "LT", "B" } -- a slice stays low. Wi
 local LOB_KEYS, LOB_PAD = { "Q" }, { "Y" } -- over somebody who stands at the net
 local GAMES = 3 -- so many games win a set
 local SETS = 1 -- the match is the best of so many sets: 1, 3 or 5
-local LEVEL = 2 -- how good the other player is: 1 easy, 2 medium, 3 hard, 4 pro
+local LEVEL = 2 -- how good the other player is: 0 very easy, 1 easy, 2 medium, 3 hard, 4 pro. What that means is in lib/tennis_levels.luau
 local LOUD = 1.0
 local CROWD = 84 -- so many of a hundred seats that the camera sees are taken when the stands are full
 local PEOPLE = 160 -- the game has room for about 190 people in the whole city, and quietly takes others away for every one more
@@ -64,7 +64,7 @@ NAMES.Jason, NAMES.Lucia = { "Jason", "DUVAL", "USA" }, { "Lucia", "CAMINOS", "U
 -- The court, metres: LONG from the net to the baseline, WIDE from the middle to the side line, BOX from the net to the service line.
 local LONG, WIDE, BOX, NET_HIGH = 11.885, 4.115, 6.4, 0.95
 local G, RADIUS, BOUNCE, GRIP = 9.8, 0.045, 0.74, 0.72
-local REACH = 2.1 -- how far away you still get the ball
+local levels = require("tennis_levels")
 
 local lobby = { dark = 0.0, awake = 0.0 } -- the match screen, see below
 local cup = { ROUNDS = { "Quarter-final", "Semi-final", "Final" }, run = 0 } -- the Leonida Open and practice, see below
@@ -116,6 +116,7 @@ do -- PengVIn port: German words, see lib/tennis_words.luau
     -- PengVIn port: prize money and bets, see lib/tennis_money.luau. Without the file there are none.
     local there, money = pcall(require, "tennis_money")
     lobby.money = there and type(money) == "table" and money.setup(call, log, lobby.words.get) or setmetatable({}, { __index = function() return function() end end })
+    lobby.help = require("tennis_help").setup(lobby.words, "tennis_anyone/", log) -- and the controls at a glance
 end
 
 local function tip(text, seconds)
@@ -168,7 +169,7 @@ function lobby.touch()
             return
         end
     end
-    for _, name in ipairs({ "A", "B", "X", "Y", "RT" }) do
+    for _, name in ipairs({ "A", "B", "X", "Y", "RT", "LT", "DPAD_UP", "DPAD_DOWN" }) do
         local ok, down = pcall(vise.input.pad_is_down, name)
         if ok and down == true then
             lobby.pad = true
@@ -1685,7 +1686,7 @@ local function you_swing(kind)
         return
     end
     local spot = best_moment(you, clock + 0.12, clock + 0.85)
-    if spot == nil or spot.far > REACH then
+    if spot == nil or spot.far > levels.REACH[rules.level] then
         local x, y, z = at(me)
         -- Too far away, too early or too late: still the side on which the ball goes past
         local seen = spot or best_moment(you, clock + 0.12, clock + 9.0)
@@ -1700,7 +1701,7 @@ local function you_swing(kind)
         return
     end
     -- Best is a press about a third of a second before the ball arrives.
-    local quality = math.clamp(1.15 - math.abs(spot.t - clock - 0.36) / 0.45 - math.max(spot.far - 1.4, 0.0) * 0.4, 0.0, 1.0)
+    local quality = math.clamp(1.15 - math.abs(spot.t - clock - 0.36) / levels.TIMING[rules.level] - math.max(spot.far - levels.NEAR[rules.level], 0.0) * 0.4, 0.0, 1.0)
     log(string.format("you swing: %s %s, %.2f s before the ball, %.1f m away, %.1f m high, quality %.2f", kind or "top", stroke_for(spot, kind, spot.far > 1.6), spot.t - clock, spot.far, spot.h, quality))
     local early = spot.t - clock - 0.36
     view.word = { early > 0.2 and "EARLY" or early < -0.16 and "LATE" or quality > 0.92 and "PERFECT" or "GOOD", clock, quality > 0.92 }
@@ -1709,15 +1710,8 @@ end
 
 -- The other player -----------------------------------------------------------------------------------------------------------------
 
-local FEET = { 3.7, 4.5, 5.3, 6.0 } -- metres a second
-local AWAKE = { 0.2, 0.16, 0.1, 0.06 } -- seconds before they react
 local HOME = 12.6
-local SLIPS = { { 18, 2.0 }, { 3, 0.6 }, { 2, 0.6 }, { 1, 0.4 } } -- of 100 balls they hit so many out or into the net, and more with every shot of a rally
 -- PengVIn port: played in the title, they stood and watched 7 of 8 good serves go by on Medium. So they reach further and try again, and Hard and Pro hit harder.
-book.LUNGE = { 20, 10, 6, 4 } -- so many more go wrong when there was hardly time
-book.GETS = { 2.1, 2.5, 2.8, 3.0 } -- how far away they still get the ball, metres
-book.AGAIN = { 50, 100, 100, 100 } -- of 100 balls they couldn't reach as planned, they go for so many a moment later
-book.POWER = { 0.0, 0.0, 1.2, 2.2 } -- metres a second on top
 
 -- What kind of shot? Over your head when you stand at the net, short when you stand far behind the line, and low when there's no time.
 local function ai_kind(who, spot, stretched)
@@ -1739,8 +1733,9 @@ local function ai_shot(who, stretched, kind)
         end
         local u, w, h = on_court(x, y, z)
         local _, yw = place(other(who))
-        local slip = rules.mode ~= 3 and math.random(100) <= SLIPS[rules.level][1] + SLIPS[rules.level][2] * shot.count + math.max(shot.count - 8, 0) * 2 + (stretched and book.LUNGE[rules.level] or 0)
+        local slip = rules.mode ~= 3 and math.random(100) <= levels.SLIPS[rules.level][1] + levels.SLIPS[rules.level][2] * shot.count + math.max(shot.count - 8, 0) * 2 + (stretched and levels.LUNGE[rules.level] or 0)
         local land_w = math.random(100) <= 30 + 12 * rules.level and (yw > 0.0 and between(-3.4, -1.0) or between(1.0, 3.4)) or between(-2.2, 2.2)
+        land_w = levels.aim(rules.level, yw, land_w)
         local land_u = -who.side * between(7.4, 10.2)
         local into_net = false
         if slip then
@@ -1752,7 +1747,7 @@ local function ai_shot(who, stretched, kind)
                 land_w = (land_w > 0.0 and 1.0 or -1.0) * between(4.5, 5.6)
             end
         end
-        local speed = 12.0 + 1.6 * rules.level + book.POWER[rules.level] + between(0.0, 1.5) + (rules.mode == 3 and math.min(cup.run, 40) * 0.08 - 1.5 or 0.0) -- practice begins slower
+        local speed = 12.0 + 1.6 * rules.level + levels.POWER[rules.level] + between(0.0, 1.5) + (rules.mode == 3 and math.min(cup.run, 40) * 0.08 - 1.5 or 0.0) -- practice begins slower
         if kind == "slice" then
             speed = speed - 2.0
         elseif kind == "lob" and not slip then
@@ -1791,7 +1786,7 @@ local function make_plan(who)
             local s = side > 0.0 and STROKES.fore or STROKES.back -- side 1: the ball is on the right
             local gu, gw = u + s.front * who.side, w + s.right * who.side
             local way = math.sqrt((gu - pu) ^ 2 + (gw - pw) ^ 2)
-            local need = math.max(way - 0.6, 0.0) / FEET[rules.mode == 3 and 3 or rules.level] + 0.45
+            local need = math.max(way - 0.6, 0.0) / levels.FEET[rules.mode == 3 and 3 or rules.level] + 0.45
             local have = t - clock
             local value = math.max(need - have, 0.0) * 20.0 + math.max(0.72 - h, 0.0) * 5.0 + math.max(h - 1.25, 0.0) * 4.0 + way * 0.3 + (side < 0.0 and 0.15 or 0.0)
             if value < best then
@@ -1925,18 +1920,18 @@ local function ai_turn(who, dt)
         stance(who)
         return
     end
-    if who.plan == nil and clock > shot.flight.from + AWAKE[rules.mode == 3 and 4 or rules.level] - 0.15 then -- nobody reacts at once
+    if who.plan == nil and clock > shot.flight.from + levels.AWAKE[rules.mode == 3 and 4 or rules.level] - 0.15 then -- nobody reacts at once
         make_plan(who)
     end
     local p = who.plan
     if p ~= nil and not p.leave and not p.done and who.swing == nil and clock >= p.t - STROKES.fore.contact - 0.12 then
         local u, w, h = ball_at(shot.flight, p.t)
         local pu, pw = place(who)
-        local far, gets = math.sqrt((u - pu) ^ 2 + (w - pw) ^ 2), book.GETS[rules.level]
+        local far, gets = math.sqrt((u - pu) ^ 2 + (w - pw) ^ 2), levels.GETS[rules.level]
         if far > gets and clock < p.t - STROKES.fore.contact - 0.03 then -- still running: a few more steps
             return
         end
-        if far > gets and (p.tries or 0) < 3 and (p.tries ~= nil or math.random(100) <= book.AGAIN[rules.level]) then
+        if far > gets and (p.tries or 0) < 3 and (p.tries ~= nil or math.random(100) <= levels.AGAIN[rules.level]) then
             -- Too late for the place they wanted, but the ball still comes past them: they take it there. It used to end here, without a swing.
             p.tries = (p.tries or 0) + 1
             local late = best_moment(who, clock + STROKES.fore.contact + 0.08, clock + 2.0)
@@ -2334,7 +2329,7 @@ local function update_view()
         if left > 0.05 then
             -- One ring that closes until it's time to swing, and then it's as yellow as the ball.
             shot.seen = shot.seen or clock
-            ring = { u = shot.spot.u, w = shot.spot.w, size = 0.5 + math.clamp(left - 0.6, 0.0, 1.0) * 0.35, now = left < 0.6, alpha = math.min((clock - shot.seen) / 0.15, 1.0) }
+            ring = { u = shot.spot.u, w = shot.spot.w, size = 0.5 + levels.RING[rules.level] + math.clamp(left - 0.6, 0.0, 1.0) * 0.35, now = left < 0.6, alpha = math.min((clock - shot.seen) / 0.15, 1.0) }
         end
     end
     if ring ~= nil and not marks.ready() then
@@ -2496,6 +2491,9 @@ function hud.paint(dt)
         return
     end
     local d = hud.draw
+    if lobby.help.shown and (state == "lobby" or lobby.help.paint(d, lobby.pad == true)) then
+        return
+    end
     local wide, high = d.width(), d.height()
     local trail = view.trail
     if trail ~= nil then
@@ -5026,6 +5024,7 @@ function lobby.close()
     if menu ~= nil and lobby.kit ~= nil then
         pcall(lobby.kit.unfocus, menu)
     end
+    lobby.help.close()
 end
 
 -- Closed with the back button, or because you pressed Play.
@@ -5055,10 +5054,10 @@ function lobby.read(menu)
     end
     rules.mode = math.clamp(pick("mode"), 1, 3)
     rules.partner = lobby.friend ~= nil and pick("other") == 2
-    rules.sets, rules.games, rules.level = lobby.SETS[pick("sets")] or SETS, lobby.GAMES[pick("games")] or GAMES, math.clamp(pick("level"), 1, 4)
+    rules.sets, rules.games, rules.level = lobby.SETS[pick("sets")] or SETS, lobby.GAMES[pick("games")] or GAMES, levels.pick(menu)
     if rules.mode == 2 then
         cup.look()
-        rules.level = math.clamp(rules.level + cup.data.round - 2, 1, 4)
+        rules.level = levels.pick(menu, cup.data.round)
     end
     lobby.money.choose(menu)
     rules.hour = lobby.HOURS[pick("hour")] or nil
@@ -5077,10 +5076,6 @@ function lobby.read(menu)
 end
 
 -- Clothes and the scoreboard change while you choose. After a change of clothes the camera looks at you for a while.
-lobby.LEVELS = { -- there's room for 38 letters
-    "Easy: many balls out or into the net", "Medium: a mistake now and then", "Hard: fast, and rarely misses", "Pro: hardly ever gives you a point",
-}
-
 function lobby.record()
     return "Won " .. record.won .. "   Lost " .. record.lost .. (record.titles > 0 and "   Titles " .. record.titles or "")
 end
@@ -5091,7 +5086,7 @@ function lobby.taste(menu)
         lobby.tells = clock + 8.0
     end
     lobby.level = level
-    local means = lobby.tells ~= nil and clock < lobby.tells and lobby.LEVELS[tonumber(level) or 1] or nil
+    local means = lobby.tells ~= nil and clock < lobby.tells and levels.MEANS[tonumber(level) or 1] or nil
     menu.footer = lobby.words.get(lobby.money.line(menu, cup.data, clock, lobby.SETS, lobby.GAMES, means) or means or lobby.record())
     local _, board = menu:value("board")
     board = math.clamp(tonumber(board) or 1, 1, #hud.STYLES)
@@ -5146,6 +5141,7 @@ function lobby.open()
     for i, look in ipairs(hud.STYLES) do
         boards[i] = look.name
     end
+    levels.keep()
     local rows = {
         kit.action("Play", function(menu)
             lobby.read(menu)
@@ -5157,7 +5153,7 @@ function lobby.open()
         kit.choice("Outfit", names, math.clamp(OUTFIT, 1, #names), nil, { id = "outfit" }),
         kit.choice("Sets", { "1", "Best of 3", "Best of 5" }, nth(lobby.SETS, SETS), nil, { id = "sets" }),
         kit.choice("Games per Set", { "1", "2", "3", "4", "6" }, nth(lobby.GAMES, GAMES), nil, { id = "games" }),
-        kit.choice("Difficulty", { "Easy", "Medium", "Hard", "Pro" }, LEVEL, nil, { id = "level" }),
+        kit.choice("Difficulty", levels.NAMES, LEVEL + 1, nil, { id = "level", key = levels.KEY }),
         kit.choice("Time of Day", { "Now", "Morning", "Midday", "Evening", "Night" }, 1, nil, { id = "hour", key = false }),
     }
     local stakes = lobby.money.options()
@@ -5170,6 +5166,7 @@ function lobby.open()
     end
     rows[#rows + 1] = kit.choice("Scoreboard", boards, math.clamp(BOARD, 1, #boards), nil, { id = "board" })
     rows[#rows + 1] = kit.choice("Camera", { "TV with Cuts", "TV", "Your Own" }, TENNIS_CAMERA and (CUTS and 1 or 2) or 3, nil, { id = "view" })
+    lobby.help.row(kit, rows)
     lobby.boards, lobby.level, lobby.tells = nil, nil, nil
     lobby.menu = kit.menu("Tennis", rows, { save = "tennis_anyone", blur = false, footer = lobby.words.get(lobby.record()), on_close = lobby.closed })
     lobby.menu:set_value("hour", 1) -- the time of day is a wish for one match
@@ -5179,11 +5176,16 @@ function lobby.open()
     lobby.peek = 0.0
     wear.start(math.clamp(tonumber(suit) or 1, 1, #names))
     kit.focus(lobby.menu)
+    lobby.fresh = true
     log("the match screen is open")
 end
 
 -- Every tick: the screen itself, and the black between it and the match.
 function lobby.work(dt)
+    if lobby.fresh then -- opening it and drawing it at once is nearly more than VISE allows in one tick
+        lobby.fresh = nil
+        return
+    end
     if state == "lobby" then
         lobby.awake = clock + 1.0
         if lobby.menu ~= nil then
@@ -5483,8 +5485,8 @@ local function ai_serves(who)
     end
     serve_swing(who, function(x, y, z)
         local box, second = hw >= 0.0 and -1.0 or 1.0, score.second
-        local miss = math.random(100) <= (second and ({ 16, 8, 5, 3 })[rules.level] or ({ 42, 32, 26, 22 })[rules.level])
-        book.serve(who, x, y, z, box, box * between(0.8, 1.9 + 0.5 * rules.level), (second and 0.0 or 0.25) + 0.13 * rules.level + 0.08 * book.POWER[rules.level], miss)
+        local miss = math.random(100) <= levels.FAULTS[rules.level][second and 2 or 1]
+        book.serve(who, x, y, z, box, box * between(0.8, 1.9 + 0.5 * rules.level), (second and 0.0 or 0.25) + 0.13 * rules.level + 0.08 * levels.POWER[rules.level], miss)
     end)
 end
 
@@ -5803,9 +5805,14 @@ vise.on_tick(function(dt)
         elseif DEMO and state ~= "off" and swings >= 30 then
             stop("DONE")
         end
-        local c_ok, c_hit = pcall(vise.input.just_pressed, "C")
-        if c_ok and c_hit == true and state ~= "off" and state ~= "waits" and not DEMO then
+        -- C: a press switches the camera. Held between two points, like the button for a lob, it shows the controls, and everybody waits
+        local match = state ~= "off" and state ~= "waits" and not DEMO
+        local free = match and lobby.dark <= 0.0 and you ~= nil and you.swing == nil and her.swing == nil and ("pause point fault yours hers"):find(state, 1, true) ~= nil
+        local shown, short = lobby.help.hold(match and key_down("C"), match and LOB_PAD[1], free, dt)
+        if short then
             eye.on = not eye.on
+        elseif shown then
+            since = since + dt
         end
         me = call("PLAYER::PLAYER_PED_ID", "->h")
         lobby.touch()

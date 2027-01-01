@@ -19,7 +19,7 @@ for _, s in { "Press T to play tennis.", "Step into the yellow circle to play te
 	"Nice match! Won 3, lost 1.", "Close one. Won 3, lost 1.", "Won 3   Lost 1", "Won 3   Lost 1   Titles 2", "Let. First serve.", "Fault. Second serve.",
 	"You play Trish. First to 3 games. T stops the match.", "You play Trish. First to 1 game. T stops the match.", "You play Trish. Best of 3 sets, 4 games each. T stops the match.", "Leonida Open, quarter-final. You play Trish. First to 3 games. T stops the match.",
 	"Win: +$15,000   Loss: -$5,000", "Prize money for this round: $10,000", "Prize money: $10,000.", "Your bet is on. Win: +$750. Loss: -$500.", "You don't have $1,000 anymore, so there is no bet.",
-	"The crowd pays you $15,000.", "Trish pays you $750.", "Your bet costs you $5,000.", "$2,500", "Bet", "None", "Too little cash", "The match doesn't count, and neither does your bet. You keep your money.",
+	"The crowd pays you $15,000.", "Trish pays you $750.", "Your bet costs you $5,000.", "$2,500", "Very Easy", "Very Easy: slow and into the middle", "Bet", "Controls", "Back", "None", "Too little cash", "The match doesn't count, and neither does your bet. You keep your money.",
 	"Something didn't load. Try again somewhere else.", "Go back to the baseline to serve." } do has(s) end
 has("The crowd pays you $15,000.", "Das Publikum zahlt dir 15.000 $.") has("Win: +$15,000   Loss: -$5,000", "Sieg: +15.000 $   Niederlage: -5.000 $")
 assert(W.board("BREAK POINT #2") == "BREAKBALL #2" and W.board("3 OF 7") == "3 VON 7" and W.board("VARELA") == "VARELA")

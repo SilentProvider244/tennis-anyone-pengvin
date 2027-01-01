@@ -4,6 +4,8 @@ set -e
 H=$(cd "$(dirname "$0")/.." && pwd); D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 cp "$2"/scripts/*.luau "$2"/scripts/lib/*.luau "$H/match.luau" "$D/"
 sed -n "/ui_kit.luau/,/^K\$/p" "$H/money.sh" | sed '1d;$d' | sed 's/label = label, f = f }/label = label, on_select = f }/' > "$D/ui_kit.luau"
+# With the folder of VISE's own libraries in VISE_LIB the real menus are used.
+[ -z "$VISE_LIB" ] || { cp "$VISE_LIB"/*.luau "$D/"; cp "$2"/scripts/lib/*.luau "$D/"; sed -i 's/gameui = { notice/gameui = { picture_load = function() return "0x1" end, notice/' "$D/match.luau"; }
 cat > "$D/sim.luau" <<'K'
 local wallet = 20000
 BONES = @BONES@

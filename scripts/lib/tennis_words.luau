@@ -15,6 +15,7 @@ function W.tick(dt)
 end
 
 local LIST = {
+	["Very Easy"] = "Sehr leicht", ["Very Easy: slow and into the middle"] = "Sehr leicht: ruhig und in die Mitte",
 	["Easy: many balls out or into the net"] = "Leicht: viele Bälle ins Aus oder Netz",
 	["Medium: a mistake now and then"] = "Mittel: ab und zu ein Fehler",
 	["Hard: fast, and rarely misses"] = "Schwer: schnell und fast fehlerfrei",
@@ -42,6 +43,7 @@ local LIST = {
 	["Run to the ring and press when it's yellow. ~INPUT_ATTACK~ topspin, ~INPUT_AIM~ slice, ~INPUT_CONTEXT_Y~ lob."] = "Lauf zum Ring und drück, wenn er gelb ist. ~INPUT_ATTACK~ Topspin, ~INPUT_AIM~ Slice, ~INPUT_CONTEXT_Y~ Lob.",
 	["Run to the ring and click when it's yellow. Left: topspin. Right: slice, with S a drop shot. Q: lob."] = "Lauf zum Ring und klick, wenn er gelb ist. Links: Topspin. Rechts: Slice, mit S ein Stoppball. Q: Lob.",
 	["Step into the yellow circle to play tennis."] = "Tritt in den gelben Kreis, um Tennis zu spielen.",
+	Controls = "Steuerung", Back = "Zurück",
 	Bet = "Wette", None = "Keine", ["Too little cash"] = "Zu wenig Bargeld",
 	["The match doesn't count, and neither does your bet. You keep your money."] = "Das Match zählt nicht und deine Wette auch nicht. Du behältst dein Geld.",
 	["Let. Second serve."] = "Netz. Zweiter Aufschlag.", ["Let. First serve."] = "Netz. Erster Aufschlag.", ["Fault. Second serve."] = "Fehler. Zweiter Aufschlag.",

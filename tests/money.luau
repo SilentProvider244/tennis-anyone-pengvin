@@ -52,7 +52,7 @@ function STEP(w)
 		error("no end")
 	end
 	local function over() for _ = 1, 120 do w.run(0.5) if H.state() == "over" then return end end error("not over: " .. H.state()) end
-	local NONE, DEFAULT = { mode = 1, other = 1, sets = 1, games = 3, level = 2 }, 20000
+	local NONE, DEFAULT = { mode = 1, other = 1, sets = 1, games = 3, level = 3 }, 20000
 
 	-- 1. No bet: the wallet is never touched, and nothing is said about money.
 	w.run(8) fresh(DEFAULT) open(NONE)
@@ -62,7 +62,7 @@ function STEP(w)
 	fresh(DEFAULT) open(NONE) play() wins("her") over() is(#booked, 0)
 
 	-- 2. Every difficulty, every stake, won and lost; what the screen said is what is paid.
-	for level, per in { 0.1, 0.5, 1.5, 3.0 } do
+	for level, per in { 0.02, 0.1, 0.5, 1.5, 3.0 } do -- level: the place in the row, 1 is "Very Easy"
 		for i, n in { 100, 500, 1000, 2500, 5000 } do
 			fresh(DEFAULT) open(NONE) MENU:set_value("level", level) MENU:set_value("bet", i + 1) w.run(0.2)
 			local want = math.max(math.floor(n * per / 10 + 0.5) * 10, 10)
@@ -76,7 +76,7 @@ function STEP(w)
 
 	-- 3. A short match pays less, a long one not more.
 	for _, one in { { 1, 1, 250 }, { 2, 1, 500 }, { 3, 1, 750 }, { 5, 1, 750 }, { 1, 2, 500 }, { 1, 3, 750 } } do
-		fresh(DEFAULT) open(NONE) MENU:set_value("level", 3) MENU:set_value("games", one[1]) MENU:set_value("sets", one[2]) MENU:set_value("bet", 3) play() wins("you")
+		fresh(DEFAULT) open(NONE) MENU:set_value("level", 4) MENU:set_value("games", one[1]) MENU:set_value("sets", one[2]) MENU:set_value("bet", 3) play() wins("you")
 		is(wallet, DEFAULT + one[3], "length " .. one[1] .. " " .. one[2]) over()
 	end
 
@@ -125,7 +125,7 @@ function STEP(w)
 	fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) MENU:set_value("mode", 3) w.run(0.2) is(MENU:get("bet").hidden, true) is(MENU.footer:find("$", 1, true), nil) MENU.rows[1].f(MENU) w.run(20) is(#booked, 0) is(about("Wette"), false)
 
 	-- 8. The Leonida Open: each round pays once, by the difficulty it was played at, and a bet comes on top.
-	for level, prizes in { { 250, 750, 5000 }, { 250, 1500, 10000 }, { 500, 3000, 15000 }, { 1000, 4500, 15000 } } do
+	for level, prizes in { { 50, 150, 2500 }, { 250, 750, 5000 }, { 250, 1500, 10000 }, { 500, 3000, 15000 }, { 1000, 4500, 15000 } } do
 		H.cup.data = nil
 		local titles = H.record.titles
 		for round = 1, 3 do
@@ -135,14 +135,14 @@ function STEP(w)
 		end
 		is(H.record.titles, titles + 1) is(H.cup.data.done, true)
 	end
-	fresh(DEFAULT) open({ mode = 2, sets = 1, games = 3, level = 3 }) MENU:set_value("bet", 3) w.run(0.2) is(MENU.footer, "Sieg: +250 $   Niederlage: -500 $", "the round counts for the bet, too")
+	fresh(DEFAULT) open({ mode = 2, sets = 1, games = 3, level = 4 }) MENU:set_value("bet", 3) w.run(0.2) is(MENU.footer, "Sieg: +250 $   Niederlage: -500 $", "the round counts for the bet, too")
 	play() wins("you") is(wallet, DEFAULT + 750) is(about("zahlt dir"), false, "not yet") over() is(wallet, DEFAULT + 750) is(about("zahlt dir 250 $. Preisgeld: 500 $."), true)
-	fresh(DEFAULT) open({ mode = 2, level = 3 }) play() wins("her") over() is(#booked, 0, "out") is(H.cup.data.done, true)
+	fresh(DEFAULT) open({ mode = 2, level = 4 }) play() wins("her") over() is(#booked, 0, "out") is(H.cup.data.done, true)
 	late.PRIZES, late.BETS = false, false
-	fresh(DEFAULT) open({ mode = 2, level = 3 }) is(MENU:get("bet"), nil) play() wins("you") over() is(#booked, 0, "switched off") late.PRIZES, late.BETS = true, true
+	fresh(DEFAULT) open({ mode = 2, level = 4 }) is(MENU:get("bet"), nil) play() wins("you") over() is(#booked, 0, "switched off") late.PRIZES, late.BETS = true, true
 
 	-- 9. In English.
-	lang = 0 w.run(5) fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) MENU:set_value("level", 4) w.run(0.2) is(MENU.footer, "Win: +$15,000   Loss: -$5,000") play() is(about("Your bet is on. Win: +$15,000. Loss: -$5,000."), true) wins("you") over() is(about("pays you $15,000."), true)
+	lang = 0 w.run(5) fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) MENU:set_value("level", 5) w.run(0.2) is(MENU.footer, "Win: +$15,000   Loss: -$5,000") play() is(about("Your bet is on. Win: +$15,000. Loss: -$5,000."), true) wins("you") over() is(about("pays you $15,000."), true)
 	-- 10. VISE can't turn bones while another mod sits on the same function of the game (Kerosene, VISF). Seen in the title on 1 January 2027:
 	-- the call throws every tick, and after eight of them the match was over. It has to go on without.
 	local asked = 0
@@ -154,7 +154,7 @@ function STEP(w)
 
 	-- 11. Whoever leaves right after the match point, in whatever way, has the same as somebody who stays: the bet, the prize, the round and the record, once.
 	lang = 5 w.run(5)
-	local OPEN = { mode = 2, sets = 1, games = 3, level = 3 }
+	local OPEN = { mode = 2, sets = 1, games = 3, level = 4 }
 	for name, way in ways do
 		for _, later in { 0, 2 } do -- at once, and while the pictures of the winner run
 			local cash = name == "save" and 777 or nil
@@ -194,6 +194,28 @@ function STEP(w)
 
 	-- 13. A full wallet: it says what really came.
 	fresh(DEFAULT) open(NONE) MENU:set_value("bet", 6) play() top = DEFAULT + 1000 wins("you") over() is(wallet, DEFAULT + 1000) is(about("zahlt dir 1.000 $."), true) is(about("2.500 $."), true, "what the bet promised")
+
+	-- 14. C held between two points shows the controls and everybody waits. A press is still the camera. Not in a rally.
+	local down_now = {} vise.input.is_down = function(k) return down_now[k] == true end
+	local help = H.lobby.help
+	w.N["CAMERA::CREATE_CAMERA"] = function() return 7 end
+	fresh(DEFAULT) open(NONE) play() local view = H.eye.on
+	down_now.C = true w.run(0.2) is(help.shown, false) down_now.C = nil w.run(0.1) is(H.eye.on, not view, "camera") down_now.C = true w.run(0.2) down_now.C = nil w.run(0.1) is(H.eye.on, view)
+	down_now.C = true w.run(1) is(help.shown, true, "controls") is(H.eye.on, view) down_now.C = nil w.run(0.1) is(help.shown, false) is(H.eye.on, view, "no camera after that")
+	H.score().server = "her" H.go("hers") down_now.C = true w.run(20) is(H.state(), "hers", "she waits") is(H.her().swing, nil) is(help.shown, true) down_now.C = nil local served = false for _ = 1, 60 do w.run(0.2) served = served or H.state() ~= "hers" or H.her().swing ~= nil end is(served, true, "and goes on")
+	H.go("rally") down_now.C = true w.run(0.6) is(help.shown, false, "rally") down_now.C = nil w.run(0.1) is(H.eye.on, view)
+	H.stop("test") w.run(4) down_now.C = true w.run(1) is(help.shown, false, "no match") down_now.C = nil w.run(1) is(H.eye.on, view)
+
+	-- 15. "Very Easy" came first in the row. Whoever had chosen something before still has it, and a new player begins on Medium.
+	lang = 5 w.run(5)
+	for old, name in { "Leicht", "Mittel", "Schwer", "Profi" } do
+		fresh(DEFAULT) w.store["tennis_anyone_level"] = nil w.store["ui_kit:tennis_anyone:level"] = old
+		w.press("T") w.run(1) is(MENU:value("level"), name) w.press("T") w.run(4) w.press("T") w.run(1) is(MENU:value("level"), name, "twice") play() is(H.rules.level, old)
+	end
+	fresh(DEFAULT) w.store["tennis_anyone_level"] = nil w.store["ui_kit:tennis_anyone:level"] = nil w.press("T") w.run(1) is(MENU:value("level"), "Mittel", "new")
+	MENU:set_value("level", 1) w.run(0.5) is(MENU.footer, "Sehr leicht: ruhig und in die Mitte") play() is(H.rules.level, 0) w.press(1) w.run(20) is(H.state() ~= "off", true)
+	-- Nothing to earn: the highest bet on a whole match, and every round of the Leonida Open.
+	is(late.wins(5000, 0, 3, 1), 100) is(late.prize(1, 0, 3, 1), 50) for level = 1, 4 do for _, n in { 500, 1000, 5000 } do is(late.wins(n, level - 1, 3, 1) < late.wins(n, level, 3, 1), true) end end
 
 	is(#wrong, 0, "errors of the script, the first: " .. tostring(wrong[1]))
 	assert(w.most() < 120000)

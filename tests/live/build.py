@@ -1,10 +1,10 @@
-# Puts the test player into a copy of the built mod: python3 -I build.py dist/tennis-anyone TARGET [kurz|mittel|schwer|lucia|stadion|turnier|verlust|mensch|menschs|fps|sofort|kraft]
+# Puts the test player into a copy of the built mod: python3 -I build.py dist/tennis-anyone TARGET [kurz|mittel|schwer|lucia|stadion|turnier|verlust|mensch|menschs|fps|sofort|kraft|hilfe]
 import os, shutil, sys
 src, out = sys.argv[1:3]; mode = (sys.argv[3:] or ["lang"])[0]
 shutil.rmtree(out, ignore_errors=True); shutil.copytree(src, out)
 here = os.path.dirname(os.path.abspath(__file__))
 t = open(os.path.join(here, 'tennis_test.luau'), encoding='utf-8').read()
-assert t.count('local MODE = "lang"') == 1 and mode in ('lang', 'kurz', 'mittel', 'schwer', 'lucia', 'stadion', 'turnier', 'verlust', 'mensch', 'menschs', 'fps', 'sofort', 'kraft')
+assert t.count('local MODE = "lang"') == 1 and mode in ('lang', 'kurz', 'mittel', 'schwer', 'lucia', 'stadion', 'turnier', 'verlust', 'mensch', 'menschs', 'fps', 'sofort', 'kraft', 'hilfe')
 t = t.replace('local MODE = "lang"', 'local MODE = "%s"' % mode)
 open(os.path.join(out, 'scripts/lib/tennis_test.luau'), 'w', encoding='utf-8').write(t)
 q = os.path.join(out, 'scripts/lib/tennis_swings.luau'); m = open(q, encoding='utf-8').read(); assert m.startswith('--') and m.count('local call = vise.native.call') == 1
