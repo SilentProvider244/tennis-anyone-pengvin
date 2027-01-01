@@ -17,6 +17,12 @@ local function good(text) ok_n += 1 log("OK " .. text) end
 local function bad(text) bad_n += 1 log("FEHLER " .. text) end
 local function go(what) step, since = what, now end
 local function late(seconds) return now - since > seconds end
+-- The scene sets the clock to 12:07 when its teleport is done. Until then it puts the player back again and again.
+local function called()
+	local ok, h = pcall(real.native.call, "CLOCK::GET_CLOCK_HOURS", "->i32")
+	local ok2, m = pcall(real.native.call, "CLOCK::GET_CLOCK_MINUTES", "->i32")
+	return ok and ok2 and h == 12 and type(m) == "number" and m >= 7 and m < 20, tostring(h) .. ":" .. tostring(m)
+end
 local function purse()
 	local ok, v = pcall(real.native.call, "VISE::_ADD_CASH", "u32,i64->i64", 0x96F2DE61, 0)
 	return ok and type(v) == "number" and v or -1
@@ -165,7 +171,15 @@ function T.before(dt)
 		local x, y = H.at()
 		if x ~= nil and (x - H.X) ^ 2 + (y - H.Y) ^ 2 < 70.0 ^ 2 then
 			T.there = (T.there or 0.0) + dt
-			if T.there > 4.0 then
+			local on, clock = called()
+			if on and T.on == nil then
+				T.on = T.there
+				log("Spieluhr " .. clock .. ", die Szene ist fertig mit dem Versetzen")
+			elseif T.there > 150.0 and T.on == nil then
+				T.on = T.there
+				log("Spieluhr zeigt " .. clock .. " statt 12:07, Start trotzdem nach 150 s")
+			end
+			if T.on ~= nil and T.there > T.on + 2.0 then
 				begun = now
 				log(string.format("Am Platz bei %.1f, %.1f, %d $ in der Tasche", x, y, purse()))
 				if purse() >= 0 and purse() < 1000 then
@@ -175,7 +189,7 @@ function T.before(dt)
 				opens()
 			end
 		else
-			T.there = 0.0
+			T.there, T.on = 0.0, nil
 		end
 	elseif step == "opens" then
 		if state == "lobby" and H.lobby.menu ~= nil then
