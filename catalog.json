@@ -7,27 +7,27 @@
       "id": "tennis-anyone",
       "added": "2027-01-01T03:00:00Z",
       "name": "Tennis, Anyone? (port)",
-      "version": "0.1.1-pengvin.4",
+      "version": "0.1.1-pengvin.5",
       "author": "JCdaLord; PengVIn port by SilentProvider244",
-      "updated": "2027-01-01T21:07:50Z",
+      "updated": "2027-01-02T03:51:52Z",
       "category": "Gameplay",
       "summary": "The courts finally get a game: serve, smash and win the Leonida Open in front of a full crowd.",
-      "description": "Playable tennis on the courts of Leonida. Pick an opponent, the sets, the difficulty and the time of day, or enter the tournament. Ten new strokes from two-handed backhand to smash, slices, lobs and drop shots, an umpire, line judges, a crowd that reacts, and a television camera between the points. Winning rounds of the tournament pays prize money, and you can bet on your own match. Away from a court it puts up a net where there is room. In English and German.",
+      "description": "Playable tennis on the courts of Leonida. Pick an opponent, the sets, one of five difficulties and the time of day, or enter the tournament. Ten new strokes from two-handed backhand to smash, slices, lobs and drop shots, an umpire, line judges, a crowd that reacts, and a television camera between the points. Winning rounds of the tournament pays prize money, and you can bet on your own match. Away from a court it puts up a net where there is room. In English and German.",
       "library": "libtennis_anyone.so",
-      "source": "https://github.com/SilentProvider244/tennis-anyone-pengvin/tree/48400ac0319082f8b3bdc0c4ad8523c637500ad8",
+      "source": "https://github.com/SilentProvider244/tennis-anyone-pengvin/tree/071690bfccca4222ed475e6ef40de895f4c10662",
       "cxx": false,
       "prebuilt": {
         "repo": "SilentProvider244/tennis-anyone-pengvin",
-        "tag": "v0.1.1-pengvin.4",
-        "asset": "tennis-anyone-0.1.1-pengvin.4.zip",
-        "sha256": "8083f9a115b89a64dc1bfa463e44421503f13424d154cd44ace7ebf6494d94c7",
-        "size": 4134457
+        "tag": "v0.1.1-pengvin.5",
+        "asset": "tennis-anyone-0.1.1-pengvin.5.zip",
+        "sha256": "2ff938d546e1aa0cbf0235efed0c7e64ff28a8dbc255e31d311f2f1560e1ae2a",
+        "size": 5455544
       },
       "requires": [
         "vise"
       ],
       "license": "GPL-3.0-or-later AND MIT",
-      "hotkeys": "T: match screen, or stop a match; C: camera. In a match: left mouse, X, Space or RT, X: swing; right mouse, R or LT, B: slice; Q or Y: lob",
+      "hotkeys": "T: match screen, or stop a match; C: camera, hold C (controller: Y) between two points: the controls. In a match: left mouse, X, Space or RT, X: swing; right mouse, R or LT, B: slice; Q or Y: lob",
       "notes": "Port of Tennis, Anyone? 0.1.1, an early release by its author; source at github.com/SilentProvider244/tennis-anyone-pengvin. Needs VISE 1.0.0 or newer. Written for title build 1.0.2.1, single player. Restart once after installing, as new animation files are only read at the start. No match on a wet court. T is also used by Select Fire and Florinida FR, and C by VI Emotes. Report problems with the port to its own repository, not to JCdaLord.",
       "upstream": "https://github.com/JCdaLord/tennis-anyone",
       "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><rect width=\"128\" height=\"128\" rx=\"28\" fill=\"#14513b\"/><path d=\"M14 96h100M64 74v40\" stroke=\"#fff\" stroke-width=\"4\" opacity=\".55\"/><g transform=\"rotate(38 58 58)\"><ellipse cx=\"58\" cy=\"42\" rx=\"24\" ry=\"30\" fill=\"#0d3527\" stroke=\"#ff7a59\" stroke-width=\"7\"/><path d=\"M46 18v48M58 13v58M70 18v48M36 32h44M34 44h48M37 56h42\" stroke=\"#fff\" stroke-width=\"2\"/><path d=\"M58 73v36\" stroke=\"#ff7a59\" stroke-width=\"9\" stroke-linecap=\"round\"/></g><circle cx=\"98\" cy=\"36\" r=\"15\" fill=\"#dff24a\"/><path d=\"M87 26c8 5 9 15 2 23M109 26c-8 5-9 15-2 23\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\"/></svg>"
