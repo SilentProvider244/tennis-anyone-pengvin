@@ -217,6 +217,55 @@ function STEP(w)
 	-- Nothing to earn: the highest bet on a whole match, and every round of the Leonida Open.
 	is(late.wins(5000, 0, 3, 1), 100) is(late.prize(1, 0, 3, 1), 50) for level = 1, 4 do for _, n in { 500, 1000, 5000 } do is(late.wins(n, level - 1, 3, 1) < late.wins(n, level, 3, 1), true) end end
 
+	-- 16. Found in the review of 2 January 2027. CHECK runs one of them alone, to see it fail with an older script.
+	lang = 5 w.run(5)
+	local function case(name, f) if CHECK == nil or CHECK == name then fresh(DEFAULT) f() end end
+	local home = table.clone(w.E[w.ME].p)
+	case("stadium", function() -- a match that began in the stadium, and then you're far away: nobody is moved. Still there: out through the door.
+		open(NONE) play() H.gate.inside = true local p = table.clone(w.E[w.ME].p) w.press("T") w.run(4)
+		is(H.state(), "off") is(math.abs(w.E[w.ME].p[1] - p[1]) < 60, true, "moved to the stadium") is(H.gate.inside, false)
+		w.E[w.ME].p = { H.lamps.x, H.lamps.y, 11 } open(NONE) play() H.gate.inside = true w.press("T") w.run(4) is(H.state(), "off") is(w.E[w.ME].p[1], H.gate.x, "out") is(H.gate.inside, false)
+		w.E[w.ME].p = table.clone(home) w.run(1)
+	end)
+	case("lob", function() -- Y held at your own serve doesn't throw the ball up
+		open(NONE) play() H.go("yours") local pad = {} vise.input.pad_just_pressed = function(b) return pad[b] == true end vise.input.pad_is_down = function(b) return pad[b] == true end
+		pad.Y = true w.run(0.1) is(H.you().swing, nil, "lob serves") vise.input.pad_just_pressed = function() return false end w.run(1) is(help.shown, true, "Y shows the controls") pad.Y = nil
+		vise.input.pad_is_down = function() return false end w.run(0.2) is(help.shown, false) w.press(1) w.run(0.1) is(H.you().swing ~= nil, true, "the serve itself")
+	end)
+	case("waits", function() -- she arrives at her place while the controls are up
+		open(NONE) play() H.score().server = "her" H.go("hers") local her = H.her() her.goal = { u = 2.0, w = 0.0 } w.run(3) is(her.swing, nil)
+		down_now.C = true w.run(0.6) for _ = 1, 150 do if H.state() ~= "hers" or her.swing ~= nil then break end her.goal = { u = H.place(her), w = select(2, H.place(her)) } w.run(0.1) end
+		is(H.state(), "hers") is(her.swing, nil, "she serves while you read") down_now.C = nil
+	end)
+	case("walk", function() -- you have won, and walk off while the numbers are up
+		open(NONE) play() wins("you") over() w.E[w.ME].p[1] += 40 w.run(2) is(H.state(), "off") is(about("weggegangen"), false, "walked off after the win") w.E[w.ME].p = table.clone(home)
+		fresh(DEFAULT) open(NONE) play() w.E[w.ME].p[1] += 40 w.run(2) is(about("Du bist weggegangen, damit ist das Match vorbei."), true) w.E[w.ME].p = table.clone(home) w.run(1)
+	end)
+	case("late", function() -- called off before the other player has come: nobody is left behind
+		for h, e in w.E do if e.k == "ped" then w.E[h] = nil end end -- those of the matches before
+		local make = w.N["VISE::_CREATE_PED"] local asked w.N["VISE::_CREATE_PED"] = function(...) asked = { ... } return 1 end
+		open(NONE) MENU.rows[1].f(MENU) for _ = 1, 40 do w.run(0.1) if H.state() == "loads" then break end end is(H.state(), "loads") is(asked ~= nil, true) w.press("T") w.run(1) is(H.state(), "off")
+		w.N["PED::DELETE_PED"] = function(cell) w.E[buffer.readstring(cell, 0, 16)] = nil end
+		w.N["VISE::_CREATE_PED"] = make make(unpack(asked)) w.run(0.1) local n = 0 for _, e in w.E do n += e.k == "ped" and 1 or 0 end is(n <= 1, true) w.run(3)
+		n = 0 for _, e in w.E do n += e.k == "ped" and 1 or 0 end is(n, 0, "somebody stands on the court")
+	end)
+	case("weapon", function() -- somebody else now: the weapon goes back to who played
+		local got, sel = nil, w.N["WEAPON::GET_SELECTED_PED_WEAPON"] w.N["WEAPON::GET_SELECTED_PED_WEAPON"] = function() return 77 end
+		open(NONE) MENU.rows[1].f(MENU) for _ = 1, 40 do w.run(0.1) if H.state() == "loads" then break end end w.N["WEAPON::GET_SELECTED_PED_WEAPON"] = sel w.run(10)
+		w.N["WEAPON::SET_CURRENT_PED_WEAPON"] = function(h, k) if k == 77 then got = h end end
+		local other = "other" .. string.rep("x", 11) w.E[other] = { p = table.clone(w.E[w.ME].p), yaw = 0, m = "ME" } local id = w.N["PLAYER::PLAYER_PED_ID"] w.N["PLAYER::PLAYER_PED_ID"] = function() return other end
+		w.run(0.1) is(H.state() == "off" or H.state() == "leaves", true, "at once") is(got, w.ME, "the weapon") w.N["PLAYER::PLAYER_PED_ID"] = id w.E[other] = nil w.N["WEAPON::SET_CURRENT_PED_WEAPON"] = nil w.run(1)
+	end)
+	case("crowd", function() -- spare seats don't keep the match waiting
+		local all, most, asked, full = H.crew.all, H.crew.most, H.crew.guests_asked, H.crew.full H.crew.all = {} for n = 1, 80 do H.crew.all[n] = { role = "guest", asked = n <= 20 and 1 or nil, done = n <= 20 } end
+		H.crew.most, H.crew.guests_asked, H.crew.full = 20, 20, false is(H.crew.share(), 1, "share") H.crew.all[20].done = nil is(H.crew.share(), 0.95) H.crew.guests_asked = 5 is(H.crew.share() < 0.5, true)
+		H.crew.all, H.crew.most, H.crew.guests_asked, H.crew.full = all, most, asked, full
+	end)
+	case("second", function() -- the wallet answers again just before the time is up: both are paid
+		down = true late.starts({ mode = 2, level = 3, games = 3, sets = 1 }, "X") late.round(1, { level = 3, games = 3, sets = 1 }, w.ME) late.round(2, { level = 3, games = 3, sets = 1 }, w.ME)
+		w.run(29.3) is(#booked, 0) down = false w.run(3) is(#booked, 2, "the second one") is(wallet, DEFAULT + 1000 + 3000)
+	end)
+
 	is(#wrong, 0, "errors of the script, the first: " .. tostring(wrong[1]))
 	assert(w.most() < 120000)
 	print("money ok", checks, "most steps", w.most())

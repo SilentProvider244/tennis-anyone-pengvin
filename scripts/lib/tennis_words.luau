@@ -30,6 +30,7 @@ local LIST = {
 	Grey = "Grau", ["Red and White"] = "Rot und Weiß", ["White and Navy"] = "Weiß und Marine", ["White and Red"] = "Weiß und Rot",
 	["Light Blue"] = "Hellblau", ["Black and Red"] = "Schwarz und Rot", Orange = "Orange",
 	["PLAY TENNIS"] = "TENNIS SPIELEN", ["WAIT UNTIL IT'S DRY"] = "WARTEN, BIS ES TROCKEN IST",
+	["You walked off, so the match is over."] = "Du bist weggegangen, damit ist das Match vorbei.",
 	["Go back to the baseline to serve."] = "Geh zum Aufschlag zurück an die Grundlinie.",
 	["The court isn't there yet. Try again in a moment."] = "Der Platz ist noch nicht geladen. Versuch es gleich noch einmal.",
 	["Tennis needs VISE 1.0.0 or newer."] = "Tennis braucht VISE 1.0.0 oder neuer.",
@@ -68,7 +69,6 @@ local SHAPES = {
 	{ "^(.-) can't make it today%.$", function(n) return n .. " kann heute nicht." end },
 	{ "^(.-) is waiting for you in the ring%.$", function(n) return n .. " wartet im Ring auf dich." end },
 	{ "^(.-) doesn't want to play anymore%.$", function(n) return n .. " will nicht mehr spielen." end },
-	{ "^You walked off%. (.-) wins%.$", function(n) return "Du bist weggegangen. " .. n .. " gewinnt." end },
 	{ "^Your best rally: (%d+)%.$", function(n) return "Dein bester Ballwechsel: " .. n .. "." end },
 	{ "^Match over%. Press (.-) to play again%.$", function(k) return "Match beendet. Drück " .. k .. ", um noch einmal zu spielen." end },
 	{ "^Practice with (.-)%. (.-) ends it%.$", function(n, k) return "Training mit " .. n .. ". " .. k .. " beendet es." end },
@@ -154,6 +154,7 @@ local BOARD = {
 	["FASTEST SERVE"] = "SCHNELLSTER AUFSCHLAG", WINNERS = "GEWINNSCHLAEGE", ERRORS = "FEHLER", ["BREAK POINTS WON"] = "BREAKBAELLE GENUTZT", POINTS = "PUNKTE",
 	["QUARTER-FINALS"] = "VIERTELFINALE", ["SEMI-FINALS"] = "HALBFINALE", FINAL = "FINALE", CHAMPION = "SIEG", ["QUARTER-FINAL"] = "VIERTELFINALE",
 	["SEMI-FINAL"] = "HALBFINALE", ["NEXT YEAR"] = "RAUS", ["YOU WIN IT"] = "DU GEWINNST", ["NEW BEST"] = "NEUER REKORD", WINNER = "PUNKT",
+	PERFECT = "PERFEKT", GOOD = "GUT", EARLY = "ZU FRUEH", LATE = "ZU SPAET",
 	MISSED = "VERFEHLT", NET = "NETZ", OUT = "AUS", IN = "GUT", ["BREAK POINT"] = "BREAKBALL", ["SET POINT"] = "SATZBALL", ["MATCH POINT"] = "MATCHBALL",
 }
 function W.board(text)

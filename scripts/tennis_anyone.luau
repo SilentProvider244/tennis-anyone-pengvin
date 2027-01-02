@@ -1662,6 +1662,9 @@ local function you_swing(kind)
             end
             return
         end
+        if kind == "lob" then -- held, it shows the controls
+            return
+        end
         local u, w = place(you)
         if u > -9.0 then
             tip("Go back to the baseline to serve.", 3)
@@ -2101,17 +2104,7 @@ end
 -- because its overlay is much too bright beside the game's screens in HDR. Without the kit there is a plain board in the same colours.
 
 -- Where the letters are in board.png (made by mod-tools/tennis-anyone/board_art.js): x, y, width, how far the letter starts before its place, how far to the next.
-local ART = {
-    ["0"] = { 344, 272, 45, 3, 41.5 }, ["1"] = { 392, 272, 25, 3, 22.1 }, ["2"] = { 420, 272, 41, 3, 37.6 }, ["3"] = { 464, 272, 42, 3, 37.9 }, ["4"] = { 509, 272, 46, 3, 41.9 },
-    ["5"] = { 558, 272, 43, 3, 39.2 }, ["6"] = { 604, 272, 43, 3, 39.1 }, ["7"] = { 650, 272, 40, 3, 34.8 }, ["8"] = { 693, 272, 44, 3, 39.8 }, ["9"] = { 740, 272, 43, 3, 39.1 },
-    ["A"] = { 4, 196, 56, 3, 49.2 }, ["B"] = { 63, 196, 48, 3, 44 }, ["C"] = { 114, 196, 52, 3, 48 }, ["D"] = { 169, 196, 52, 3, 47 }, ["E"] = { 224, 196, 43, 3, 39.1 },
-    ["F"] = { 270, 196, 43, 3, 38.2 }, ["G"] = { 316, 196, 53, 3, 48.3 }, ["H"] = { 372, 196, 49, 3, 46 }, ["I"] = { 424, 196, 21, 3, 17.8 }, ["J"] = { 448, 196, 38, 3, 35.1 },
-    ["K"] = { 489, 196, 51, 3, 44.5 }, ["L"] = { 543, 196, 40, 3, 34.9 }, ["M"] = { 586, 196, 60, 3, 57.5 }, ["N"] = { 649, 196, 49, 3, 45.9 }, ["O"] = { 701, 196, 55, 3, 49.8 },
-    ["P"] = { 759, 196, 47, 3, 41.8 }, ["Q"] = { 809, 196, 55, 3, 49.8 }, ["R"] = { 867, 196, 47, 3, 42.6 }, ["S"] = { 917, 196, 43, 3, 38.5 }, ["T"] = { 963, 196, 46, 3, 41.6 },
-    ["U"] = { 4, 272, 49, 3, 45.5 }, ["V"] = { 56, 272, 53, 3, 47.2 }, ["W"] = { 112, 272, 72, 3, 66.1 }, ["X"] = { 187, 272, 53, 3, 49.2 }, ["Y"] = { 243, 272, 52, 3, 46.3 },
-    ["Z"] = { 298, 272, 43, 3, 38.8 }, ["#"] = { 786, 272, 62, 3, 56.7 }, ["'"] = { 851, 272, 18, 3, 13.5 }, ["-"] = { 872, 272, 37, 3, 33.6 }, ["."] = { 912, 272, 22, 3, 17.9 },
-    [" "] = { 937, 272, 6, 3, 17.9 },
-}
+local ART = require("tennis_letters")
 local hud = { WHITE = { 255, 255, 255, 1 }, YELLOW = { 255, 200, 30, 1 }, shown = 0.0, tab = 0.0 }
 -- The looks of the scoreboard. Each has its own panel in boards.png, in the same order. ink: names and numbers. dim: the country. box: behind the
 -- points, on_box: the points. win: a set that's won. tab: the label above it, on_tab: its letters. low, high: rows of the table, line: the line in it.
@@ -3245,7 +3238,7 @@ end
 function crew.share()
     local all, done = 0, 0
     for _, who in ipairs(crew.all) do
-        if not who.no and not who.lost then
+        if not who.no and not who.lost and (who.asked ~= nil or not crew.full and (who.role ~= "guest" or crew.guests_asked < crew.most)) then -- spare seats don't count
             all, done = all + 1, done + (who.done and 1 or 0)
         end
     end
@@ -4689,6 +4682,14 @@ function gate.move(x, y, z, turn)
     call("ENTITY::SET_ENTITY_HEADING", "h,f32->", me, turn % (2.0 * math.pi))
 end
 
+-- PengVIn port: are you really still in the stadium? Not after a teleport, another save, a death or as somebody else far away. Then nobody is moved to its entrance.
+function gate.there()
+    local x, y = at(me)
+    local near = x ~= nil and exists(me) and call("ENTITY::IS_ENTITY_DEAD", "h->b", me) ~= true and (x - lamps.x) ^ 2 + (y - lamps.y) ^ 2 < 60.0 ^ 2
+    gate.inside = near and (gate.inside or court ~= nil and (court.x - lamps.x) ^ 2 + (court.y - lamps.y) ^ 2 < 25.0)
+    return gate.inside
+end
+
 -- In and out of the stadium.
 function gate.travel()
     if not exists(me) then
@@ -4721,6 +4722,18 @@ end
 
 -- A net at x, y: which of them is it?
 local former = nil -- who played you last
+local strays = require("tennis_strays")
+
+function guest.late(who) -- somebody who was asked for and hasn't come yet
+    local one = { x = who.x, y = who.y, z = who.z, model = who.model }
+    strays.add(function()
+        if one.model ~= nil and guest.real(guest.who()) ~= nil then
+            return true -- Jason or Lucia in person is about: hands off
+        end
+        return find_player(one) and (delete(one.ped, "PED::DELETE_PED") or true)
+    end)
+end
+
 local function clean_up()
     tv.calm()
     tv.list, tv.now, tv.next, tv.flip = nil, nil, nil, false
@@ -4732,17 +4745,25 @@ local function clean_up()
         end
     end
     if ball ~= nil then
-        find_object(ball) -- it may have come just now
+        if not find_object(ball) and ball.x ~= nil then -- it may have come just now, or comes later
+            local late = ball
+            strays.add(function() return find_object(late) and (delete(late.handle, "OBJECT::DELETE_OBJECT") or true) end)
+        end
         delete(ball.handle, "OBJECT::DELETE_OBJECT")
     end
     if net ~= nil and net.ours and net.x ~= nil then
-        find_object(net)
+        if not find_object(net) then
+            local late = net
+            strays.add(function() return find_object(late) and (delete(late.handle, "OBJECT::DELETE_OBJECT") or true) end)
+        end
         delete(net.handle, "OBJECT::DELETE_OBJECT")
     end
     for _, who in ipairs({ her or false, you or false }) do
         if who and who.ai then
             if who.ped == nil and who.x ~= nil then
-                find_player(who)
+                if not find_player(who) then
+                    guest.late(who)
+                end
             end
             who.x = nil
             if DEMO and exists(who.ped) then
@@ -4762,8 +4783,12 @@ local function clean_up()
             end
         end
     end
-    if before ~= nil and before ~= RACKET and exists(me) then
-        call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", me, before, true, 0, false, false, 0)
+    local mine = you ~= nil and not you.ai and you.ped or me -- who played, even if you're somebody else by now
+    if you ~= nil and not you.ai and exists(mine) then
+        ends_move(you, 0.2)
+    end
+    if before ~= nil and before ~= RACKET and exists(mine) then
+        call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", mine, before, true, 0, false, false, 0)
     end
     court, net, ball, you, her, shot, before = nil, nil, nil, nil, nil, nil, nil
     if lobby.money.off() then
@@ -4774,7 +4799,7 @@ end
 
 local function stop(why)
     if state ~= "off" and state ~= "leaves" then
-        go(gate.inside and exists(me) and call("ENTITY::IS_ENTITY_DEAD", "h->b", me) ~= true and "leaves" or "off")
+        go(gate.there() and "leaves" or "off")
         lobby.close()
         clean_up()
         if cup.better then
@@ -5038,7 +5063,7 @@ function lobby.closed()
     elseif lobby.play then
         go("dims")
     else
-        go(gate.inside and "leaves" or "off")
+        go(gate.there() and "leaves" or "off")
         drop_camera()
         court, net = nil, nil
         next_hint = clock + 120.0
@@ -5267,6 +5292,7 @@ local function load_all()
     if her.guest ~= nil and her.ped == nil and clock - since > 7.0 then
         log(her.name .. " doesn't come")
         tip(her.name .. " can't make it today.", 5)
+        guest.late(her)
         her.guest, her.model, her.name = nil, nil, rules.mode == 2 and cup.data.spare or NAMES[math.random(#NAMES)][1]
         call("VISE::_CREATE_PED", "u64,v3,f32->i32", RIVAL, her.x, her.y, her.z, facing(1.0))
     end
@@ -5588,6 +5614,10 @@ local function play(dt)
             return
         end
     end
+    if not you.ai and you.ped ~= me or her.guest ~= nil and select(3, guest.who()) ~= guest.mine then -- every tick, so that no result goes to somebody else
+        stop("you're somebody else now")
+        return
+    end
     if clock >= next_beat then
         next_beat = clock + 1.0
         if type(vise.events) == "table" then
@@ -5598,16 +5628,14 @@ local function play(dt)
             stop(why)
             return
         end
-        if not you.ai and you.ped ~= me or her.guest ~= nil and select(3, guest.who()) ~= guest.mine then
-            stop("you're somebody else now")
-            return
-        end
         local u, w = you.w or 0.0, 0.0
         if you.ped ~= nil then
             u, w = place(you)
         end
         if math.abs(u) > 32.0 or math.abs(w) > 25.0 then
-            tip("You walked off. " .. her.name .. " wins.", 5)
+            if score.over == nil then
+                tip("You walked off, so the match is over.", 5)
+            end
             stop("you walked away")
             return
         end
@@ -5812,7 +5840,7 @@ vise.on_tick(function(dt)
         if short then
             eye.on = not eye.on
         elseif shown then
-            since = since + dt
+            since = math.max(since + dt, clock - 0.8) -- nobody serves before 0.9
         end
         me = call("PLAYER::PLAYER_PED_ID", "->h")
         lobby.touch()
@@ -5848,6 +5876,7 @@ vise.on_tick(function(dt)
         guest.work()
         wear.work()
         gate.sweep()
+        strays.work(dt, state == "off" or state == "lobby")
         places.work()
         crew.work(dt)
         marks.work()

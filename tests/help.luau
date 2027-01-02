@@ -54,6 +54,8 @@ menu = open() key("BACK") is(closed, 2) is(UI.busy(), false)
 -- 4. The match screen goes away while the picture is up (T, the police, a mission): nothing keeps the controls.
 menu = open() key("DOWN") key("RETURN") is(help.shown, true) UI.unfocus(menu) is(UI.busy(), true) help.close() tick() is(UI.busy(), false) is(help.shown, false) help.close()
 menu = open() is(menu.is_open, true) key("BACK")
+-- Another mod opens a menu of its own, and the kit closes everything of ours: the match screen hears of it, once.
+menu = open() local before = closed key("DOWN") key("RETURN") is(help.shown, true) UI.close_all() tick() is(closed, before + 1, "the match screen hears of it") is(help.shown, false) is(UI.busy(), false)
 -- 5. In the match: a press of C is the camera, held it is the picture, and never during a rally.
 local function hold(c, lob, free, ticks) local shown, short for _ = 1, ticks do shown, short = help.hold(c, lob, free, 1 / 30) end return shown, short end
 is(hold(true, "Y", true, 3), false) is(select(2, hold(false, "Y", true, 1)), true, "short") is(select(2, hold(false, "Y", true, 1)), false, "once")

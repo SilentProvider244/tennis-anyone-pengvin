@@ -44,6 +44,8 @@ The overview is a picture. If you change the keys at the top of `scripts/tennis_
 - The crowd starts with up to 20 people and asks for less room than before. The row Crowd goes from Empty to Many.
 - The last ball settles the whole match at once: record, bet, prize money and the round of the Leonida Open. Stopping during the pictures after it changes nothing.
 - The controls at a glance, in the match screen and between two points (`scripts/lib/tennis_help.luau`). C now switches the camera when you let go of it.
+- After a stadium match that ends far away, by a teleport, another save or a switch of characters, nobody is moved to the entrance of the stadium any more.
+- A player, a ball or a net that the game makes only after a match was called off is taken away.
 - German: the mod follows the language of the game (`scripts/lib/tennis_words.luau`).
 
 ## Credits

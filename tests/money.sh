@@ -7,7 +7,7 @@ cp scripts/*.luau scripts/lib/*.luau tests/match.luau "$D/"
 "$1" "$D" tests/match.luau | head -3
 "$1" "$D" tests/words.luau
 # The same script, with a way in for the test of the money.
-echo 'HOOK = { point = point_to, go = go, stop = stop, rules = rules, cup = cup, lobby = lobby, record = record, state = function() return state end, score = function() return score end, clean = clean_up, eye = eye, her = function() return her end }' >> "$D/tennis_anyone.luau"
+echo 'HOOK = { point = point_to, go = go, stop = stop, rules = rules, cup = cup, lobby = lobby, record = record, state = function() return state end, score = function() return score end, clean = clean_up, eye = eye, her = function() return her end, you = function() return you end, gate = gate, lamps = lamps, crew = crew, place = place }' >> "$D/tennis_anyone.luau"
 cat > "$D/ui_kit.luau" <<'K'
 -- Stands in for VISE's ui_kit: rows with an id are kept in the storage, like there.
 local K = {}

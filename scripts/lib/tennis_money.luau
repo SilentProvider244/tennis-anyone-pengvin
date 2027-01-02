@@ -216,6 +216,7 @@ function M.tick(dt, me)
 	end
 	if moved == nil then return nil end
 	table.remove(owed, 1)
+	if owed[1] ~= nil then owed[1].wait, owed[1].left = 0.0, math.max(owed[1].left, 2.0) end -- the wallet answers again: the next one at once, before its time is up
 	return moved ~= 0 and o.tells(M.text(math.abs(moved))) or nil
 end
 

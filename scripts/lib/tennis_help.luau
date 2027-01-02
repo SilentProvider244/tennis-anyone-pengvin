@@ -29,7 +29,12 @@ end
 -- The screen behind the row. It takes the place of the match screen and gives it back as it was.
 local screen = {}
 function screen:_opened() M.shown, self.is_open = true, true log("the controls are shown, " .. self.kit.input.device()) end
-function screen:_closed() M.shown, self.is_open = false, false end
+-- Closed by somebody else, when another mod opens a menu of its own: the match screen behind it has to know, or it would wait for ever without a menu.
+function screen:_closed()
+	M.shown, self.is_open = false, false
+	local parent = self.parent
+	if parent ~= nil and not parent.is_open then parent:_closed() end
+end
 function screen:update()
 	local input = self.kit.input
 	if input.pressed("back") or input.pressed("accept") then
